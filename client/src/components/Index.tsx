@@ -2,7 +2,9 @@ import Dropdown from './dropdown';
 import Threads from './animation/Threads';
 import { useState, useEffect, useRef } from 'react';
 import GradientText from './animation/GradientText'
-import { Coffee, View, RotateCcw, VenetianMask, UserRoundCheck, CircleAlert } from 'lucide-react';
+import { Coffee, View, RotateCcw, UserRoundCheck, CircleAlert } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { RoundTable } from './RoundTable';
 import Toast from 'react-hot-toast';
 import Footer from "./Footer"
 import { STORY_POINTS, TSHIRT_SIZES, COFFEE, type Selection } from '../../../shared/protocol';
@@ -19,8 +21,6 @@ export const Index = () => {
     const [selection, setSelection] = useState<Selection | ''>('');
     const [wsUrl, setWsUrl] = useState<string | null>(null);
     const room = useRoom(wsUrl);
-    const users = room.snapshot.users;
-    const revealed = room.snapshot.revealed;
     const nameTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
     const toasterProps = {
@@ -29,7 +29,7 @@ export const Index = () => {
             color: '#f2f0ef',
             fontFamily: 'Inter, sans-serif',
         },
-        icon: <CircleAlert className="text-red-500" />
+        icon: <CircleAlert strokeWidth={1} className="text-red-500" />
     };
 
     useEffect(() => {
@@ -100,14 +100,19 @@ export const Index = () => {
     };
 
     return (
-        <div className="relative flex items-center justify-center min-h-screen bg-background text-primary px-3">
+        <div className="relative flex items-center justify-center min-h-screen bg-background text-primary px-3 py-6">
+            <AnimatePresence mode="wait">
             {!joined && (
-                <>
-                    <div className="absolute inset-0 z-[2]">
+                <motion.div
+                    key="landing"
+                    className="contents"
+                    exit={{ opacity: 0, transition: { duration: 0.3 } }}
+                >
+                    <motion.div className="absolute inset-0 z-[2]" exit={{ opacity: 0 }}>
                         <Threads amplitude={1} distance={0} enableMouseInteraction={true} />
-                    </div>
+                    </motion.div>
 
-                    <div className="text-primary text-center z-[3]">
+                    <motion.div className="text-primary text-center z-[3]" exit={{ opacity: 0, y: -12 }}>
                         <h1 className="text-[30px] md:text-[46px] font-inter font-bold mb-4">
                             Estimate Smarter, Plan Better,{' '}
                             <GradientText
@@ -121,13 +126,14 @@ export const Index = () => {
                         </h1>
 
                         <div className="flex justify-center space-x-4 mt-8">
-                            <button
+                            <motion.button
                                 type="button"
+                                whileTap={{ scale: 0.96 }}
                                 onClick={generateRoomId}
-                                className="bg-transparent border border-primary text-primary text-xs md:text-sm font-inter font-thin px-3 md:px-6 py-2 rounded-full transition-transform duration-300"
+                                className="bg-transparent border border-primary text-primary text-xs md:text-sm font-inter font-thin px-3 md:px-6 py-2 rounded-full"
                             >
                                 Generate Room ID
-                            </button>
+                            </motion.button>
 
                             <input
                                 type="text"
@@ -142,15 +148,24 @@ export const Index = () => {
                                 }}
                             />
                         </div>
-                    </div>
-                </>
+                    </motion.div>
+                </motion.div>
             )}
 
             {joined && (
-                <div className="z-[3] w-full max-w-md">
-                    <h1 className="text-2xl font-inter font-bold mb-4 text-center">Tales</h1>
-                    <h2 className="text-md font-inter font-thin mb-4 text-center">You are in room: <span className="text-accent">{roomId}</span></h2>
-                    <div className="bg-primary rounded-2xl shadow-lg p-6 text-black">
+                <motion.div
+                    key="room"
+                    className="z-[3] w-full max-w-2xl flex flex-col items-center"
+                    initial={{ opacity: 0, y: 24 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.45, ease: 'easeOut' }}
+                >
+                    <h1 className="text-2xl font-inter font-bold mb-1 text-center">Tales</h1>
+                    <h2 className="text-md font-inter font-thin mb-2 text-center">You are in room: <span className="text-accent">{roomId}</span></h2>
+
+                    <RoundTable snapshot={room.snapshot} me={userId.trim() || undefined} />
+
+                    <div className="w-full max-w-md bg-primary rounded-2xl shadow-lg p-6 text-black mt-2">
                         <div className="mb-4">
                             <input
                                 type="text"
@@ -179,71 +194,53 @@ export const Index = () => {
                                         onSelect={(val) => setSelection(val)}
                                     />
                                 </div>
-                                <button
+                                <motion.button
                                     type="button"
+                                    aria-label="Coffee break"
+                                    whileTap={{ scale: 0.9 }}
+                                    whileHover={{ scale: 1.08 }}
                                     onClick={() => submitPoints(COFFEE)}
                                 >
-                                    <Coffee className="inline mr-1 border border-secondary p-1 rounded hover:scale-110" />
-                                </button>
+                                    <Coffee strokeWidth={1} className="inline mr-1 border border-secondary p-1 rounded" />
+                                </motion.button>
                             </div>
 
-                            <button
-                                className="w-full px-3 py-2 rounded font-inter font-light text-black border border-secondary hover:border-accent-themed hover:text-accent-themed"
+                            <motion.button
+                                whileTap={{ scale: 0.97 }}
+                                className="w-full px-3 py-2 rounded font-inter font-light text-black border border-secondary hover:border-accent-themed hover:text-accent-themed transition-colors"
                                 onClick={() => submitPoints()}
                             >
-                                <UserRoundCheck className="inline mr-2 h-4 w-4 mb-1" />
+                                <UserRoundCheck strokeWidth={1} className="inline mr-2 h-4 w-4 mb-1" />
                                 Submit
-                            </button>
+                            </motion.button>
                         </div>
 
-                        <div className="mt-0.5 flex justify-end gap-2">
-                            <button onClick={revealPoints}>
-                                <View className="inline h-4 w-4 hover:scale-120" />
-                            </button>
-                            <button onClick={resetEntries}>
-                                <RotateCcw className="inline h-4 w-4 transition-transform hover:-rotate-90 toolt" />
-                            </button>
+                        <div className="mt-0.5 flex justify-end gap-3">
+                            <motion.button
+                                aria-label="Reveal votes"
+                                title="Reveal votes"
+                                onClick={revealPoints}
+                                whileTap={{ scale: 0.9 }}
+                                whileHover={{ scale: 1.2 }}
+                            >
+                                <View strokeWidth={1} className="inline h-5 w-5" />
+                            </motion.button>
+                            <motion.button
+                                aria-label="Reset round"
+                                title="Reset round"
+                                onClick={resetEntries}
+                                whileTap={{ scale: 0.9 }}
+                                whileHover={{ rotate: -90 }}
+                            >
+                                <RotateCcw strokeWidth={1} className="inline h-5 w-5" />
+                            </motion.button>
                         </div>
 
-                        {/* Display users and their estimates: */}
-                        <div className="mt-4 font-inter text-gray-900">
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 md:gap-4">
-                                {Object.entries(users).map(([name, pts]) => {
-                                    const isCoffee = pts === 'coffee';
-                                    const isRevealed = revealed;
-                                    return (
-                                        <div
-                                            key={name}
-                                            className="flex flex-col items-center justify-between rounded-xl border border-secondary/40 bg-accent-themed text-primary px-3 py-3 shadow-sm text-center"
-                                            title={name}
-                                        >
-                                            <div className="w-full truncate text-sm font-inter font-thin text-primary" aria-label={`User ${name}`}>
-                                                {name}
-                                            </div>
-                                            <div className="mt-2 text-base">
-                                                {isCoffee ? (
-                                                    isRevealed ? (
-                                                        <Coffee className="inline h-5 w-5 align-middle" />
-                                                    ) : (
-                                                        <VenetianMask className="inline h-5 w-5 align-middle" />
-                                                    )
-                                                ) : (
-                                                    isRevealed ? (
-                                                        <span className="font-inter text-primary text-sm" aria-label={`Points ${String(pts)}`}>{String(pts)}</span>
-                                                    ) : (
-                                                        <VenetianMask className="inline h-5 w-5 align-middle" />
-                                                    )
-                                                )}
-                                            </div>
-                                        </div>
-                                    )
-                                })}
-                            </div>
-                        </div>
                         <Footer />
                     </div>
-                </div>
+                </motion.div>
             )}
+            </AnimatePresence>
         </div>
     );
 };

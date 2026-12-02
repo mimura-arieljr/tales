@@ -16,7 +16,7 @@ Tales is a minimal, real-time web application that allows agile teams to collabo
 ---
 
 ## 🖼 Preview
-![App Preview](client/public/images/fibonifty.png)
+![App Preview](client/public/images/tales.png)
 
 ---
 

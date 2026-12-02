@@ -13,7 +13,7 @@ export default function Dropdown({ label, options, selected, onSelect }: Dropdow
         <Menu as="div" className="relative inline-block w-full">
             <MenuButton className="inline-flex w-full justify-between rounded-md bg-white px-3 py-2 text-sm font-inter shadow-xs inset-ring-1 inset-ring-gray-300 hover:bg-gray-50">
                 {selected || label}
-                <ChevronDownIcon aria-hidden="true" className="size-5 text-gray-400 " />
+                <ChevronDownIcon strokeWidth={1} aria-hidden="true" className="size-5 text-gray-400 " />
             </MenuButton>
 
             <MenuItems

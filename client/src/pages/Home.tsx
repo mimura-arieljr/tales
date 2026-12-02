@@ -1,12 +1,15 @@
 import { Toaster } from "react-hot-toast";
+import { MotionConfig } from "motion/react";
 import { Index } from "../components/Index";
 
 export const Home = () => (
-    <div className="min-h-screen">
+    <MotionConfig reducedMotion="user">
+        <div className="min-h-screen">
 
-        <Index />
+            <Index />
 
-        <Toaster position="bottom-right" />
+            <Toaster position="bottom-right" />
 
-    </div>
+        </div>
+    </MotionConfig>
 );
