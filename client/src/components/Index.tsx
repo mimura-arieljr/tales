@@ -1,5 +1,4 @@
 import Dropdown from './dropdown';
-import Threads from './animation/Threads';
 import { useState, useEffect, useRef } from 'react';
 import GradientText from './animation/GradientText'
 import { Coffee, View, RotateCcw, UserRoundCheck, CircleAlert } from 'lucide-react';
@@ -108,10 +107,6 @@ export const Index = () => {
                     className="contents"
                     exit={{ opacity: 0, transition: { duration: 0.3 } }}
                 >
-                    <motion.div className="absolute inset-0 z-[2]" exit={{ opacity: 0 }}>
-                        <Threads amplitude={1} distance={0} enableMouseInteraction={true} />
-                    </motion.div>
-
                     <motion.div className="text-primary text-center z-[3]" exit={{ opacity: 0, y: -12 }}>
                         <h1 className="text-[30px] md:text-[46px] font-inter font-bold mb-4">
                             Estimate Smarter, Plan Better,{' '}
