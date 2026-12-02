@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p . --noEmit"
+    "typecheck": "tsc -p . --noEmit",
+    "dev": "tsx watch src/devServer.ts"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.164",
