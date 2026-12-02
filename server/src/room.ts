@@ -16,9 +16,11 @@ export interface RoomStore {
   putVote(roomId: string, userId: string, selection: Selection): Promise<void>;
   clearVotes(roomId: string): Promise<void>;
   setRevealed(roomId: string, revealed: boolean): Promise<void>;
+  /** Atomically increments and returns the room's version. */
+  bumpVersion(roomId: string): Promise<number>;
 }
 
-export type Outcome = { roomId: string; snapshot: RoomSnapshot; recipients: string[] } | null;
+export type Outcome = { roomId: string; version: number; snapshot: RoomSnapshot; recipients: string[] } | null;
 
 export function toSnapshot(state: RoomState): RoomSnapshot {
   const participants: string[] = [];
@@ -28,9 +30,11 @@ export function toSnapshot(state: RoomState): RoomSnapshot {
   return { participants, users: { ...state.votes }, revealed: state.revealed };
 }
 
+// Bump before reading, so a snapshot labelled v includes every write up to v.
 async function broadcast(store: RoomStore, roomId: string): Promise<Outcome> {
+  const version = await store.bumpVersion(roomId);
   const state = await store.getRoom(roomId);
-  return { roomId, snapshot: toSnapshot(state), recipients: Object.keys(state.connections) };
+  return { roomId, version, snapshot: toSnapshot(state), recipients: Object.keys(state.connections) };
 }
 
 export async function handleClientMessage(

@@ -16,6 +16,8 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export function summarize(s: RoomSnapshot): RoundSummary {
   const seats = [...s.participants];
   for (const name of Object.keys(s.users)) if (!seats.includes(name)) seats.push(name);
+  // Stable order: the store returns connections in random-ID order.
+  seats.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 
   const votes = Object.values(s.users).map(String);
   const real = votes.filter((v) => v !== COFFEE);

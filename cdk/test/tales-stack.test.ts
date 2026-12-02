@@ -1,9 +1,17 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { TalesStack } from '../lib/tales-stack';
 
-function synth(context: Record<string, unknown> = { alertEmail: 'test@example.com' }) {
+// A stub client build, so tests pass on a fresh clone without building the client.
+const stubDist = mkdtempSync(path.join(tmpdir(), 'tales-dist-'));
+mkdirSync(stubDist, { recursive: true });
+writeFileSync(path.join(stubDist, 'index.html'), '<!doctype html>');
+
+function synth(context: Record<string, unknown> = { alertEmail: 'test@example.com', clientDist: stubDist }) {
   // Skip Lambda bundling in unit tests.
   const app = new App({ context: { ...context, 'aws:cdk:bundling-stacks': [] } });
   const stack = new TalesStack(app, 'TalesStack', { env: { region: 'ap-southeast-2' } });
@@ -108,6 +116,14 @@ describe('TalesStack', () => {
   });
 
   it('synth throws without alertEmail', () => {
-    expect(() => synth({})).toThrow(/alertEmail/);
+    expect(() => synth({ clientDist: stubDist })).toThrow(/alertEmail/);
+  });
+
+  it('reads the client build path from context', () => {
+    expect(() => synth({ alertEmail: 'test@example.com', clientDist: '/nonexistent/tales-dist' })).toThrow(/Cannot find asset/);
+  });
+
+  it('keeps old hashed assets on redeploy so open tabs do not break', () => {
+    t.hasResourceProperties('Custom::CDKBucketDeployment', { Prune: false });
   });
 });

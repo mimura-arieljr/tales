@@ -20,7 +20,11 @@ export function createDynamoStore(
   client: DynamoDBDocumentClient = DynamoDBDocumentClient.from(new DynamoDBClient({})),
   now: () => number = Date.now,
 ): RoomStore {
-  const expiresAt = () => Math.floor(now() / 1000) + TTL_SECONDS;
+  const nowSeconds = () => Math.floor(now() / 1000);
+  const expiresAt = () => nowSeconds() + TTL_SECONDS;
+  // TTL deletes lazily, so skip items that have expired but still exist.
+  const live = (item: Record<string, unknown> | undefined) =>
+    !!item && (item.expiresAt === undefined || Number(item.expiresAt) > nowSeconds());
 
   async function queryAll(input: Omit<QueryCommandInput, 'TableName'>) {
     const items: Record<string, unknown>[] = [];
@@ -41,7 +45,8 @@ export function createDynamoStore(
       const state: RoomState = { revealed: false, votes: {}, connections: {} };
       const items = await queryAll({
         KeyConditionExpression: 'PK = :pk',
-        ExpressionAttributeValues: { ':pk': roomPk(roomId) },
+        FilterExpression: 'attribute_not_exists(expiresAt) OR expiresAt > :now',
+        ExpressionAttributeValues: { ':pk': roomPk(roomId), ':now': nowSeconds() },
         ConsistentRead: true,
       });
       for (const it of items) {
@@ -55,7 +60,7 @@ export function createDynamoStore(
 
     async getRoomOf(connectionId) {
       const res = await client.send(new GetCommand({ TableName: tableName, Key: { PK: connPk(connectionId), SK: 'META' } }));
-      return (res.Item?.roomId as string | undefined) ?? null;
+      return live(res.Item) ? ((res.Item!.roomId as string | undefined) ?? null) : null;
     },
 
     async addConnection(roomId, connectionId) {
@@ -105,7 +110,23 @@ export function createDynamoStore(
     },
 
     async setRevealed(roomId, revealed) {
-      await put({ PK: roomPk(roomId), SK: 'META', revealed });
+      await client.send(new UpdateCommand({
+        TableName: tableName,
+        Key: { PK: roomPk(roomId), SK: 'META' },
+        UpdateExpression: 'SET revealed = :r, expiresAt = :e',
+        ExpressionAttributeValues: { ':r': revealed, ':e': expiresAt() },
+      }));
+    },
+
+    async bumpVersion(roomId) {
+      const res = await client.send(new UpdateCommand({
+        TableName: tableName,
+        Key: { PK: roomPk(roomId), SK: 'META' },
+        UpdateExpression: 'ADD version :one SET expiresAt = :e',
+        ExpressionAttributeValues: { ':one': 1, ':e': expiresAt() },
+        ReturnValues: 'UPDATED_NEW',
+      }));
+      return Number(res.Attributes?.version ?? 0);
     },
   };
 }

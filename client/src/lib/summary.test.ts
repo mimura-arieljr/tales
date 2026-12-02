@@ -40,8 +40,12 @@ describe('summarize', () => {
 
   it('a voter who disconnected keeps a seat', () => {
     const s = summarize(snap({ participants: ['Ben'], users: { Ana: 5 } }));
-    expect(s.seats).toEqual(['Ben', 'Ana']);
+    expect(s.seats).toEqual(['Ana', 'Ben']);
     expect(s.waitingOn).toEqual(['Ben']);
+  });
+
+  it('seats are ordered by name, not by connection order', () => {
+    expect(summarize(snap({ participants: ['cai', 'Ben', 'Ana'] })).seats).toEqual(['Ana', 'Ben', 'cai']);
   });
 
   it('a single vote reports singular', () => {

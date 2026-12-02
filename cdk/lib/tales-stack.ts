@@ -27,6 +27,8 @@ export class TalesStack extends Stack {
 
     const alertEmail = this.node.tryGetContext('alertEmail') as string | undefined;
     if (!alertEmail) throw new Error('Missing context alertEmail. Deploy with -c alertEmail=you@example.com');
+    // Overridable so tests and destroy work without a client build.
+    const clientDist = (this.node.tryGetContext('clientDist') as string | undefined) ?? path.join(ROOT, 'client/dist');
 
     Tags.of(this).add('app', 'tales');
 
@@ -110,11 +112,13 @@ export class TalesStack extends Stack {
     new BucketDeployment(this, 'DeploySite', {
       destinationBucket: bucket,
       sources: [
-        Source.asset(path.join(ROOT, 'client/dist')),
+        Source.asset(clientDist),
         Source.jsonData('config.json', { wsUrl: stage.url }),
       ],
       distribution,
       distributionPaths: ['/*'],
+      // Keep old hashed assets so tabs opened before a redeploy still load.
+      prune: false,
     });
 
     new CfnBudget(this, 'Budget', {

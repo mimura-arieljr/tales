@@ -91,6 +91,15 @@ describe('room logic', () => {
     expect((await store.getRoom(ROOM)).connections).not.toHaveProperty('c1');
   });
 
+  it('each broadcast carries a higher version than the last', async () => {
+    const store = createMemoryStore();
+    const a = await handleClientMessage(store, 'c1', msg({ action: 'joinRoom', roomId: ROOM }));
+    const b = await handleClientMessage(store, 'c1', msg({ action: 'reveal', roomId: ROOM }));
+    const c = await handleDisconnect(store, 'c1');
+    expect(a!.version).toBeLessThan(b!.version);
+    expect(b!.version).toBeLessThan(c!.version);
+  });
+
   it('ping returns null', async () => {
     const store = createMemoryStore();
     expect(await handleClientMessage(store, 'c1', { action: 'ping' })).toBeNull();

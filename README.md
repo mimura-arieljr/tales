@@ -100,7 +100,8 @@ npm run deploy -- -c alertEmail=you@example.com
 There is no automatic shut-off. If the budget alert fires:
 
 - **Pause:** in the API Gateway console, open the WebSocket API, stage `prod`, and set default route throttling to 0.
-- **Remove everything:**
+- **Remove everything** (build the client first, CDK checks the asset path even on destroy):
   ```bash
+  npm run build:client
   cd cdk && npx cdk destroy --profile chock-master -c alertEmail=you@example.com
   ```

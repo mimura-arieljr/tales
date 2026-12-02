@@ -40,9 +40,10 @@ describe('dev server', () => {
     send(c1, { action: 'submitSelection', roomId: 'room01', userId: 'Ana', selection: '5' });
     send(c2, { action: 'reveal', roomId: 'room01' });
 
-    const want = { type: 'room:update', payload: { participants: ['Ana'], users: { Ana: 5 }, revealed: true } };
-    await until(() => JSON.stringify(got.at(-1)) === JSON.stringify(want));
-    expect(got.at(-1)).toEqual(want);
+    const want = { participants: ['Ana'], users: { Ana: 5 }, revealed: true };
+    const last = () => got.at(-1) as { payload?: unknown } | undefined;
+    await until(() => JSON.stringify(last()?.payload) === JSON.stringify(want));
+    expect(last()).toEqual({ type: 'room:update', version: expect.any(Number), payload: want });
     c1.close(); c2.close();
   });
 

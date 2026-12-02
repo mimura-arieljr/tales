@@ -15,15 +15,13 @@ beforeEach(() => { FakeWebSocket.reset(); vi.useFakeTimers(); });
 afterEach(() => vi.useRealTimers());
 
 describe('RoomConnection', () => {
-  it('sends joinRoom then setName on open, and again after a reconnect', () => {
+  it('sends one joinRoom carrying the name on open, and again after a reconnect', () => {
     const { conn } = connect();
     conn.join('room01');
     conn.setName('Ana');
     FakeWebSocket.latest().serverOpen();
-    const expected = [
-      { action: 'joinRoom', roomId: 'room01', userId: '' },
-      { action: 'setName', roomId: 'room01', userId: 'Ana' },
-    ];
+    // One message, so the name cannot race ahead of the join in separate Lambda invocations.
+    const expected = [{ action: 'joinRoom', roomId: 'room01', userId: 'Ana' }];
     expect(FakeWebSocket.latest().sent).toEqual(expected);
 
     FakeWebSocket.latest().serverClose();
@@ -79,6 +77,18 @@ describe('RoomConnection', () => {
     ws.receive(JSON.stringify({ type: 'other' }));
     expect(onSnapshot).toHaveBeenCalledTimes(1);
     expect(onSnapshot).toHaveBeenCalledWith(payload);
+    conn.close();
+  });
+
+  it('drops snapshots older than the latest version seen', () => {
+    const { conn, onSnapshot } = connect();
+    const ws = FakeWebSocket.latest();
+    ws.serverOpen();
+    const snap = (revealed: boolean) => ({ participants: [], users: { Ana: 5 }, revealed });
+    ws.receive(JSON.stringify({ type: 'room:update', version: 2, payload: snap(true) }));
+    ws.receive(JSON.stringify({ type: 'room:update', version: 1, payload: snap(false) }));
+    expect(onSnapshot).toHaveBeenCalledTimes(1);
+    expect(onSnapshot).toHaveBeenLastCalledWith(snap(true));
     conn.close();
   });
 

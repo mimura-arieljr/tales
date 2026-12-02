@@ -17,7 +17,9 @@ export function startDevServer(opts: { port: number; allowedOrigins: string[] })
 
   const send = (outcome: Outcome) => {
     if (!outcome) return;
-    const data = JSON.stringify({ type: 'room:update', payload: outcome.snapshot } satisfies ServerMessage);
+    const data = JSON.stringify(
+      { type: 'room:update', version: outcome.version, payload: outcome.snapshot } satisfies ServerMessage,
+    );
     for (const id of outcome.recipients) sockets.get(id)?.send(data);
   };
 

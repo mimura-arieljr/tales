@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { mockClient } from 'aws-sdk-client-mock';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import {
-  BatchWriteCommand, DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand,
+  BatchWriteCommand, DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { createDynamoStore } from '../src/dynamoStore';
 
@@ -28,7 +28,36 @@ describe('createDynamoStore', () => {
     const input = ddb.commandCalls(QueryCommand)[0]!.args[0].input;
     expect(input.ConsistentRead).toBe(true);
     expect(input.KeyConditionExpression).toBe('PK = :pk');
-    expect(input.ExpressionAttributeValues).toEqual({ ':pk': 'ROOM#room01' });
+    expect(input.ExpressionAttributeValues).toMatchObject({ ':pk': 'ROOM#room01' });
+  });
+
+  it('getRoom ignores items whose TTL has passed but are not yet deleted', async () => {
+    ddb.on(QueryCommand).resolves({ Items: [] });
+    await store().getRoom('room01');
+    const input = ddb.commandCalls(QueryCommand)[0]!.args[0].input;
+    expect(input.FilterExpression).toBe('attribute_not_exists(expiresAt) OR expiresAt > :now');
+    expect(input.ExpressionAttributeValues).toEqual({ ':pk': 'ROOM#room01', ':now': 1_000_000_000 });
+  });
+
+  it('getRoomOf treats an expired connection as gone', async () => {
+    ddb.on(GetCommand).resolves({ Item: { PK: 'CONN#c1', SK: 'META', roomId: 'room01', expiresAt: 999_999_999 } });
+    expect(await store().getRoomOf('c1')).toBeNull();
+  });
+
+  it('bumpVersion atomically increments META.version and returns it', async () => {
+    ddb.on(UpdateCommand).resolves({ Attributes: { version: 7 } });
+    expect(await store().bumpVersion('room01')).toBe(7);
+    const input = ddb.commandCalls(UpdateCommand)[0]!.args[0].input;
+    expect(input.Key).toEqual({ PK: 'ROOM#room01', SK: 'META' });
+    expect(input.UpdateExpression).toBe('ADD version :one SET expiresAt = :e');
+    expect(input.ReturnValues).toBe('UPDATED_NEW');
+  });
+
+  it('setRevealed updates META in place so the version survives', async () => {
+    ddb.on(UpdateCommand).resolves({});
+    await store().setRevealed('room01', true);
+    expect(ddb.commandCalls(PutCommand)).toHaveLength(0);
+    expect(ddb.commandCalls(UpdateCommand)[0]!.args[0].input.UpdateExpression).toBe('SET revealed = :r, expiresAt = :e');
   });
 
   it('writes set expiresAt to now + 86400 seconds', async () => {

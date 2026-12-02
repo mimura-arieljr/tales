@@ -5,6 +5,7 @@ import type { RoomState, RoomStore } from './room';
 export function createMemoryStore(): RoomStore {
   const rooms = new Map<string, RoomState>();
   const roomOf = new Map<string, string>();
+  const versions = new Map<string, number>();
 
   const room = (id: string): RoomState => {
     let r = rooms.get(id);
@@ -35,5 +36,10 @@ export function createMemoryStore(): RoomStore {
     async putVote(id, userId, sel: Selection) { room(id).votes[userId] = sel; },
     async clearVotes(id) { room(id).votes = {}; },
     async setRevealed(id, revealed) { room(id).revealed = revealed; },
+    async bumpVersion(id) {
+      const v = (versions.get(id) ?? 0) + 1;
+      versions.set(id, v);
+      return v;
+    },
   };
 }

@@ -20,7 +20,7 @@ async function broadcast(event: WsEvent, outcome: Outcome): Promise<void> {
   if (!outcome) return;
   const { domainName, stage } = event.requestContext;
   const api = new ApiGatewayManagementApiClient({ endpoint: `https://${domainName}/${stage}` });
-  const message: ServerMessage = { type: 'room:update', payload: outcome.snapshot };
+  const message: ServerMessage = { type: 'room:update', version: outcome.version, payload: outcome.snapshot };
   const Data = encoder.encode(JSON.stringify(message));
 
   const results = await Promise.allSettled(

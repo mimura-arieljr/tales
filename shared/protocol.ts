@@ -29,6 +29,8 @@ export interface RoomSnapshot {
 
 export interface ServerMessage {
   type: 'room:update';
+  /** Increases with every room change; clients ignore anything older than what they have shown. */
+  version: number;
   payload: RoomSnapshot;
 }
 

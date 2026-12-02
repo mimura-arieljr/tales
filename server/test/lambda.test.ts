@@ -54,8 +54,8 @@ describe('lambda handler', () => {
     await handler(event('submitSelection', 'c1', { action: 'submitSelection', roomId: 'room01', userId: 'Ana', selection: '5' }));
     const payload = { participants: [], users: { Ana: 5 }, revealed: false };
     expect(posted()).toEqual(expect.arrayContaining([
-      { to: 'c1', data: { type: 'room:update', payload } },
-      { to: 'c2', data: { type: 'room:update', payload } },
+      { to: 'c1', data: { type: 'room:update', version: expect.any(Number), payload } },
+      { to: 'c2', data: { type: 'room:update', version: expect.any(Number), payload } },
     ]));
     const client = api.commandCalls(PostToConnectionCommand)[0]!.thisValue as ApiGatewayManagementApiClient;
     const endpoint = await client.config.endpoint!();
@@ -92,7 +92,7 @@ describe('lambda handler', () => {
     await store.setConnectionName('room01', 'c1', 'Ana');
     await handler(event('$disconnect', 'c1'));
     expect(posted()).toEqual([
-      { to: 'c2', data: { type: 'room:update', payload: { participants: [], users: {}, revealed: false } } },
+      { to: 'c2', data: { type: 'room:update', version: expect.any(Number), payload: { participants: [], users: {}, revealed: false } } },
     ]);
   });
 });

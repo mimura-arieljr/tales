@@ -19,7 +19,8 @@ interface Options {
 
 /**
  * One reconnecting WebSocket to the Tales API.
- * - Remembers the room and name, and re-sends them after every reconnect.
+ * - Remembers the room and name, and re-sends them as one joinRoom after every reconnect.
+ * - Drops snapshots older than the newest one shown (Lambda invocations can finish out of order).
  * - Sends a ping every 5 minutes to stay under API Gateway's 10-minute idle timeout.
  */
 export class RoomConnection {
@@ -30,6 +31,7 @@ export class RoomConnection {
   private pingTimer: ReturnType<typeof setInterval> | undefined;
   private roomId: string | null = null;
   private userId = '';
+  private lastVersion = 0;
   private readonly opts: Options;
 
   constructor(opts: Options) {
@@ -37,15 +39,16 @@ export class RoomConnection {
     this.connect();
   }
 
+  // joinRoom carries the name, so the two cannot race in separate Lambda invocations.
   join(roomId: string): void {
+    if (roomId !== this.roomId) this.lastVersion = 0;
     this.roomId = roomId;
-    this.send({ action: 'joinRoom', roomId, userId: '' });
-    if (this.userId) this.send({ action: 'setName', roomId, userId: this.userId });
+    this.send({ action: 'joinRoom', roomId, userId: this.userId });
   }
 
   setName(userId: string): void {
     this.userId = userId;
-    if (this.roomId && userId) this.send({ action: 'setName', roomId: this.roomId, userId });
+    if (this.roomId && userId) this.send({ action: 'joinRoom', roomId: this.roomId, userId });
   }
 
   /** Returns false when the vote could not be sent (not connected). */
@@ -76,6 +79,7 @@ export class RoomConnection {
 
     ws.onopen = () => {
       this.attempt = 0;
+      this.lastVersion = 0;
       this.opts.onStatus?.('open');
       if (this.roomId) this.join(this.roomId);
       this.pingTimer = setInterval(() => this.send({ action: 'ping' }), PING_MS);
@@ -83,7 +87,12 @@ export class RoomConnection {
     ws.onmessage = (e: MessageEvent) => {
       try {
         const msg = JSON.parse(String(e.data)) as Partial<ServerMessage>;
-        if (msg.type === 'room:update' && msg.payload) this.opts.onSnapshot(msg.payload);
+        if (msg.type !== 'room:update' || !msg.payload) return;
+        if (typeof msg.version === 'number') {
+          if (msg.version < this.lastVersion) return;
+          this.lastVersion = msg.version;
+        }
+        this.opts.onSnapshot(msg.payload);
       } catch {
         // Ignore malformed frames.
       }
