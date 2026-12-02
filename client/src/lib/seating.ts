@@ -7,17 +7,17 @@ export interface SeatLayout {
   tableR: number;
 }
 
-const TOP_BAND = 24; // room caption
-const BOTTOM_BAND = 28; // status line
+const TOP_BAND = 8;
+const BOTTOM_BAND = 8;
 const NAME_H = 16;
 const MAX_CHIP = 44;
 const MIN_CHIP = 16;
 const SINGLE_RING_MAX = 12;
 const MIN_TABLE_R = 28;
 
-function ring(count: number, r: number, cx: number, cy: number, offset: number) {
+function ring(count: number, r: number, cx: number, cy: number, offset: number, start: number) {
   return Array.from({ length: count }, (_, i) => {
-    const a = -Math.PI / 2 + ((i + offset) * 2 * Math.PI) / count;
+    const a = start + ((i + offset) * 2 * Math.PI) / count;
     return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
   });
 }
@@ -32,11 +32,12 @@ function overlaps(seats: { x: number; y: number }[], w: number, h: number) {
 }
 
 /**
- * Seats around a round table, top first, clockwise.
+ * Seats around a round table, clockwise from the top, or from the bottom so the viewer sits there.
  * - Up to 12 seats: one ring. From 13: two rings split by circumference, outer offset half a step.
- * - Chips shrink until nothing overlaps and every seat fits between the caption and status bands.
+ * - Chips shrink until nothing overlaps and every seat fits inside the box.
  */
-export function layoutSeats(count: number, width: number, height: number): SeatLayout {
+export function layoutSeats(count: number, width: number, height: number, first: 'top' | 'bottom' = 'top'): SeatLayout {
+  const start = first === 'top' ? -Math.PI / 2 : Math.PI / 2;
   const cx = width / 2;
   const usableH = height - TOP_BAND - BOTTOM_BAND;
   const cy = TOP_BAND + usableH / 2;
@@ -52,13 +53,13 @@ export function layoutSeats(count: number, width: number, height: number): SeatL
     let innerR: number;
     if (count <= SINGLE_RING_MAX) {
       innerR = outerR;
-      seats = ring(count, outerR, cx, cy, 0);
+      seats = ring(count, outerR, cx, cy, 0, start);
     } else {
       // Diagonal neighbours across rings need about sqrt(2) times the box size.
       innerR = outerR - Math.max(seatW, boxH) * Math.SQRT2 - 2;
       // Split seats in proportion to each ring's circumference.
       const inner = Math.max(1, Math.round((count * innerR) / (innerR + outerR)));
-      seats = [...ring(inner, innerR, cx, cy, 0), ...ring(count - inner, outerR, cx, cy, 0.5)];
+      seats = [...ring(inner, innerR, cx, cy, 0, start), ...ring(count - inner, outerR, cx, cy, 0.5, start)];
     }
 
     const tableR = innerR - Math.max(seatW, boxH) / 2 - 8;

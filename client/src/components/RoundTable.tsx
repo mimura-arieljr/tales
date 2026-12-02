@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useAnimate } from 'motion/react';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
-import { Coffee, VenetianMask } from 'lucide-react';
+import { Coffee } from 'lucide-react';
 import { COFFEE, type RoomSnapshot, type Selection } from '../../../shared/protocol';
 import { layoutSeats } from '../lib/seating';
 import { summarize } from '../lib/summary';
 
-const MAX_H = 560;
-const MIN_H = 360;
+const MAX_H = 480;
+const MIN_H = 320;
 const FLIP_STAGGER = 0.12;
-const GLOW = '#40ffaa';
+const GLOW = '#f4b6c8';
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -76,7 +76,7 @@ function Seat({ name, vote, revealed, order, me, glow, chipW, chipH, seatW, toCe
           <div
             aria-label={label}
             data-empty="true"
-            className="absolute inset-0 rounded-md border border-dashed border-secondary/50"
+            className="absolute inset-0 rounded-md border border-dashed border-muted/60"
           />
         )}
         <AnimatePresence>
@@ -101,15 +101,13 @@ function Seat({ name, vote, revealed, order, me, glow, chipW, chipH, seatW, toCe
               >
                 {(!reduce || !revealed) && (
                   <div
-                    className="absolute inset-0 flex items-center justify-center rounded-md border border-[#4a4050] bg-gradient-to-br from-[#3d3340] to-[#2a2430] text-[#d8c8d8]"
+                    className="absolute inset-0 rounded-md border border-[#45454e] bg-border-strong"
                     style={{ backfaceVisibility: 'hidden' }}
-                  >
-                    <VenetianMask strokeWidth={1} style={{ width: chipW * 0.55, height: chipW * 0.55 }} />
-                  </div>
+                  />
                 )}
                 {revealed && (
                   <div
-                    className="absolute inset-0 flex items-center justify-center rounded-md bg-[#f2f0ef] font-inter font-semibold text-[#1a1a1a]"
+                    className="absolute inset-0 flex items-center justify-center rounded-md bg-card font-semibold text-[#141414]"
                     style={{
                       backfaceVisibility: 'hidden',
                       transform: reduce ? undefined : 'rotateY(180deg)',
@@ -130,8 +128,8 @@ function Seat({ name, vote, revealed, order, me, glow, chipW, chipH, seatW, toCe
       <span
         data-me={me ? 'true' : undefined}
         title={name}
-        className={`mt-1 w-full truncate text-center font-inter font-light ${me ? 'text-accent' : 'text-[#cfcfcf]'}`}
-        style={{ fontSize: chipW < 30 ? 10 : 11 }}
+        className={`mt-1.5 w-full truncate text-center font-semibold ${me ? 'text-accent' : 'text-foreground'}`}
+        style={{ fontSize: chipW < 30 ? 11 : 13 }}
       >
         {name}
       </span>
@@ -139,55 +137,48 @@ function Seat({ name, vote, revealed, order, me, glow, chipW, chipH, seatW, toCe
   );
 }
 
+/** Font size that keeps short values big and T-shirt sizes inside the table. */
+const centerSize = (text: string) => (text.length <= 3 ? 44 : text.length <= 6 ? 28 : 20);
+
 export function RoundTable({ snapshot, me }: { snapshot: RoomSnapshot; me?: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const height = Math.max(MIN_H, Math.min(MAX_H, width * 1.1));
-  const summary = summarize(snapshot);
-  const layout = layoutSeats(summary.seats.length, width, height);
+  const height = Math.max(MIN_H, Math.min(MAX_H, width));
+  const summary = summarize(snapshot, me);
+  const meSeated = !!me && summary.seats[0] === me;
+  const layout = layoutSeats(summary.seats.length, width, height, meSeated ? 'bottom' : 'top');
   const glow = snapshot.revealed && summary.agreement;
   const { center, tableR } = layout;
 
-  const centerText = !snapshot.revealed
-    ? `${summary.seats.length - summary.waitingOn.length} / ${summary.seats.length}`
-    : null;
+  const result = snapshot.accepted ?? summary.mostLikely;
+  const label = !snapshot.revealed ? 'voted' : snapshot.accepted !== null ? 'Locked' : 'Most likely';
+  const big = !snapshot.revealed ? `${summary.votedCount}/${summary.total}` : result === null ? 'None' : String(result);
 
   return (
     <div
       ref={ref}
       data-agreement={glow ? 'true' : undefined}
-      className="relative w-full font-inter text-white"
+      className="relative w-full text-foreground"
       style={{ height }}
     >
       <motion.div
         data-testid="table-center"
-        className="absolute flex flex-col items-center justify-center rounded-full border border-[#3a3a44]"
+        className="absolute flex flex-col items-center justify-center rounded-full border border-border-strong"
         style={{
           left: center.x - tableR,
           top: center.y - tableR,
           width: tableR * 2,
           height: tableR * 2,
-          background: 'radial-gradient(circle, #232329, #1c1c20)',
+          background: 'radial-gradient(circle, #222227, #1c1c20)',
         }}
         animate={{ boxShadow: glow ? `0 0 0 1px ${GLOW}, 0 0 28px ${GLOW}40` : '0 0 0 0 rgba(0,0,0,0)' }}
       >
-        {centerText !== null && (
-          <>
-            <span className="text-xl font-light text-[#cfcfcf]">{centerText}</span>
-            <span className="text-[10px] uppercase tracking-widest text-secondary">voted</span>
-          </>
-        )}
-        {snapshot.revealed && summary.average !== null && (
-          <>
-            <span className="text-3xl font-semibold"><CountUp value={summary.average} /></span>
-            <span className="text-[10px] uppercase tracking-widest text-secondary">average</span>
-          </>
-        )}
-        {snapshot.revealed && summary.average === null && summary.mostCommonSize && (
-          <>
-            <span className="text-lg font-semibold">{summary.mostCommonSize}</span>
-            <span className="text-[10px] uppercase tracking-widest text-secondary">most common</span>
-          </>
-        )}
+        <span
+          className="font-bold leading-none tracking-tight"
+          style={{ fontSize: Math.min(centerSize(big), Math.max(18, tableR * 0.4)) }}
+        >
+          {snapshot.revealed && typeof result === 'number' ? <CountUp value={result} /> : big}
+        </span>
+        <span className="mt-1.5 text-[11px] font-medium uppercase tracking-[0.2em] text-muted">{label}</span>
       </motion.div>
 
       {summary.seats.map((name, i) => {
@@ -213,10 +204,6 @@ export function RoundTable({ snapshot, me }: { snapshot: RoomSnapshot; me?: stri
           </div>
         );
       })}
-
-      <p role="status" className="absolute inset-x-0 bottom-2 text-center text-[11px] font-light text-secondary">
-        {summary.status}
-      </p>
     </div>
   );
 }

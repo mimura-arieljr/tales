@@ -24,6 +24,7 @@ describe('createDynamoStore', () => {
     });
     expect(await store().getRoom('room01')).toEqual({
       revealed: true, votes: { Ana: 5 }, connections: { c1: 'Ana' },
+      scale: 'fibonacci', ticket: null, accepted: null, roundStartedAt: null, revealedAt: null,
     });
     const input = ddb.commandCalls(QueryCommand)[0]!.args[0].input;
     expect(input.ConsistentRead).toBe(true);
@@ -53,11 +54,27 @@ describe('createDynamoStore', () => {
     expect(input.ReturnValues).toBe('UPDATED_NEW');
   });
 
-  it('setRevealed updates META in place so the version survives', async () => {
+  it('updateMeta sets given fields and removes nulls on META in place, so the version survives', async () => {
     ddb.on(UpdateCommand).resolves({});
-    await store().setRevealed('room01', true);
+    await store().updateMeta('room01', { revealed: true, ticket: 'https://example.com/x', accepted: null });
     expect(ddb.commandCalls(PutCommand)).toHaveLength(0);
-    expect(ddb.commandCalls(UpdateCommand)[0]!.args[0].input.UpdateExpression).toBe('SET revealed = :r, expiresAt = :e');
+    const input = ddb.commandCalls(UpdateCommand)[0]!.args[0].input;
+    expect(input.Key).toEqual({ PK: 'ROOM#room01', SK: 'META' });
+    expect(input.UpdateExpression).toBe('SET #f0 = :v0, #f1 = :v1, expiresAt = :e REMOVE #f2');
+    expect(input.ExpressionAttributeNames).toEqual({ '#f0': 'revealed', '#f1': 'ticket', '#f2': 'accepted' });
+    expect(input.ExpressionAttributeValues).toEqual({ ':v0': true, ':v1': 'https://example.com/x', ':e': 1_000_086_400 });
+  });
+
+  it('getRoom reads the round fields from META with defaults', async () => {
+    ddb.on(QueryCommand).resolves({ Items: [
+      { PK: 'ROOM#room01', SK: 'META', scale: 'tshirt', ticket: 'https://example.com/x', accepted: 'M-Green', roundStartedAt: 5, revealedAt: 9 },
+    ] });
+    expect(await store().getRoom('room01')).toMatchObject({
+      revealed: false, scale: 'tshirt', ticket: 'https://example.com/x', accepted: 'M-Green', roundStartedAt: 5, revealedAt: 9,
+    });
+    ddb.reset();
+    ddb.on(QueryCommand).resolves({ Items: [] });
+    expect(await store().getRoom('room01')).toMatchObject({ scale: 'fibonacci', ticket: null, accepted: null, roundStartedAt: null });
   });
 
   it('writes set expiresAt to now + 86400 seconds', async () => {

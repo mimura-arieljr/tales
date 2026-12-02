@@ -1,56 +1,42 @@
-import { COFFEE, type RoomSnapshot } from '../../../shared/protocol';
+import { COFFEE, UNSURE, scaleValues, type RoomSnapshot, type Selection } from '../../../shared/protocol';
 
 export interface RoundSummary {
+  /** Seat order: me first (bottom of the table), then everyone else by name. */
   seats: string[];
   waitingOn: string[];
-  voteCount: number;
-  coffeeCount: number;
-  average: number | null;
-  mostCommonSize: string | null;
+  /** Seats with a vote other than coffee. */
+  votedCount: number;
+  total: number;
+  mostLikely: Selection | null;
+  spread: { low: Selection; high: Selection } | null;
   agreement: boolean;
-  status: string;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 
-export function summarize(s: RoomSnapshot): RoundSummary {
-  const seats = [...s.participants];
-  for (const name of Object.keys(s.users)) if (!seats.includes(name)) seats.push(name);
+export function summarize(s: RoomSnapshot, me?: string): RoundSummary {
+  const names = [...s.participants];
+  for (const name of Object.keys(s.users)) if (!names.includes(name)) names.push(name);
   // Stable order: the store returns connections in random-ID order.
-  seats.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  names.sort(byName);
+  const at = me ? names.indexOf(me) : -1;
+  const seats = at > 0 ? [...names.slice(at), ...names.slice(0, at)] : names;
 
-  const votes = Object.values(s.users).map(String);
-  const real = votes.filter((v) => v !== COFFEE);
-  const coffeeCount = votes.length - real.length;
-  const numbers = real.map(Number).filter((n) => !Number.isNaN(n));
-  const sizes = real.filter((v) => Number.isNaN(Number(v)));
+  const voted = (n: string) => Object.hasOwn(s.users, n);
+  const waitingOn = seats.filter((n) => !voted(n));
+  const votedCount = seats.filter((n) => voted(n) && s.users[n] !== COFFEE).length;
 
-  const average = numbers.length
-    ? Math.round((numbers.reduce((a, b) => a + b, 0) / numbers.length) * 10) / 10
-    : null;
+  // Rank real votes by their position on the room's scale; ? and coffee have none.
+  const scale = scaleValues(s.scale);
+  const ranks = Object.values(s.users)
+    .map((v) => scale.indexOf(v))
+    .filter((i) => i >= 0)
+    .sort((a, b) => a - b);
+  const mostLikely = ranks.length ? scale[ranks[Math.floor((ranks.length - 1) / 2)]!]! : null;
+  const spread = ranks.length ? { low: scale[ranks[0]!]!, high: scale[ranks.at(-1)!]! } : null;
 
-  let mostCommonSize: string | null = null;
-  if (!numbers.length && sizes.length) {
-    const counts = new Map<string, number>();
-    for (const v of sizes) counts.set(v, (counts.get(v) ?? 0) + 1);
-    mostCommonSize = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
-  }
-
+  const real = Object.values(s.users).filter((v) => v !== COFFEE && v !== UNSURE).map(String);
   const agreement = real.length >= 2 && real.every((v) => v === real[0]);
-  const waitingOn = seats.filter((n) => !(n in s.users));
 
-  let status: string;
-  if (!s.revealed) {
-    if (!seats.length) status = 'Enter your name to take a seat';
-    else if (waitingOn.length) status = `Waiting on ${waitingOn.join(', ')}`;
-    else status = 'Everyone has voted';
-  } else {
-    const parts = [real.length ? plural(real.length, 'vote') : 'No votes'];
-    if (average !== null) parts.push(`average ${average}`);
-    else if (mostCommonSize) parts.push(`mostly ${mostCommonSize}`);
-    if (coffeeCount) parts.push(`${coffeeCount} coffee`);
-    status = parts.join(', ');
-  }
-
-  return { seats, waitingOn, voteCount: real.length, coffeeCount, average, mostCommonSize, agreement, status };
+  return { seats, waitingOn, votedCount, total: seats.length, mostLikely, spread, agreement };
 }

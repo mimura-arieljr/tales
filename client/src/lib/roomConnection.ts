@@ -1,4 +1,4 @@
-import type { ClientMessage, RoomSnapshot, Selection, ServerMessage } from '../../../shared/protocol';
+import type { ClientMessage, RoomSnapshot, Scale, Selection, ServerMessage } from '../../../shared/protocol';
 
 export type ConnectionStatus = 'connecting' | 'open' | 'closed';
 
@@ -62,6 +62,19 @@ export class RoomConnection {
 
   reset(): boolean {
     return !!this.roomId && this.send({ action: 'reset', roomId: this.roomId });
+  }
+
+  /** A validated http(s) link, or null to clear. The server validates again. */
+  setTicket(url: string | null): boolean {
+    return !!this.roomId && this.send({ action: 'setTicket', roomId: this.roomId, url });
+  }
+
+  accept(value: Selection): boolean {
+    return !!this.roomId && this.send({ action: 'accept', roomId: this.roomId, value });
+  }
+
+  setScale(scale: Scale): boolean {
+    return !!this.roomId && this.send({ action: 'setScale', roomId: this.roomId, scale });
   }
 
   close(): void {

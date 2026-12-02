@@ -3,8 +3,8 @@ import {
   BatchWriteCommand, DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand,
   UpdateCommand, type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
-import type { Selection } from '../../shared/protocol';
-import type { RoomState, RoomStore } from './room';
+import type { Scale, Selection } from '../../shared/protocol';
+import { DEFAULT_META, type RoomState, type RoomStore } from './room';
 
 const TTL_SECONDS = 24 * 60 * 60;
 
@@ -42,7 +42,7 @@ export function createDynamoStore(
 
   return {
     async getRoom(roomId) {
-      const state: RoomState = { revealed: false, votes: {}, connections: {} };
+      const state: RoomState = { ...DEFAULT_META, votes: {}, connections: {} };
       const items = await queryAll({
         KeyConditionExpression: 'PK = :pk',
         FilterExpression: 'attribute_not_exists(expiresAt) OR expiresAt > :now',
@@ -51,7 +51,14 @@ export function createDynamoStore(
       });
       for (const it of items) {
         const sk = String(it.SK);
-        if (sk === 'META') state.revealed = it.revealed === true;
+        if (sk === 'META') {
+          state.revealed = it.revealed === true;
+          if (it.scale === 'tshirt' || it.scale === 'fibonacci') state.scale = it.scale as Scale;
+          state.ticket = typeof it.ticket === 'string' ? it.ticket : null;
+          state.accepted = (it.accepted as Selection | undefined) ?? null;
+          state.roundStartedAt = typeof it.roundStartedAt === 'number' ? it.roundStartedAt : null;
+          state.revealedAt = typeof it.revealedAt === 'number' ? it.revealedAt : null;
+        }
         else if (sk.startsWith('VOTE#')) state.votes[String(it.userId)] = it.selection as Selection;
         else if (sk.startsWith('CONN#')) state.connections[sk.slice(5)] = it.userId as string | undefined;
       }
@@ -109,12 +116,25 @@ export function createDynamoStore(
       }
     },
 
-    async setRevealed(roomId, revealed) {
+    // Updates META in place (never Put), so the version counter survives.
+    async updateMeta(roomId, patch) {
+      const names: Record<string, string> = {};
+      const values: Record<string, unknown> = {};
+      const sets: string[] = [];
+      const removes: string[] = [];
+      Object.entries(patch).forEach(([field, value], i) => {
+        names[`#f${i}`] = field;
+        if (value === null || value === undefined) removes.push(`#f${i}`);
+        else { values[`:v${i}`] = value; sets.push(`#f${i} = :v${i}`); }
+      });
+      values[':e'] = expiresAt();
+      sets.push('expiresAt = :e');
       await client.send(new UpdateCommand({
         TableName: tableName,
         Key: { PK: roomPk(roomId), SK: 'META' },
-        UpdateExpression: 'SET revealed = :r, expiresAt = :e',
-        ExpressionAttributeValues: { ':r': revealed, ':e': expiresAt() },
+        UpdateExpression: `SET ${sets.join(', ')}${removes.length ? ` REMOVE ${removes.join(', ')}` : ''}`,
+        ExpressionAttributeNames: names,
+        ExpressionAttributeValues: values,
       }));
     },
 

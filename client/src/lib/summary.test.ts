@@ -2,40 +2,44 @@ import { describe, expect, it } from 'vitest';
 import type { RoomSnapshot } from '../../../shared/protocol';
 import { summarize } from './summary';
 
-const snap = (s: Partial<RoomSnapshot>): RoomSnapshot => ({ participants: [], users: {}, revealed: false, ...s });
+const snap = (s: Partial<RoomSnapshot>): RoomSnapshot => ({
+  participants: [], users: {}, revealed: false, scale: 'fibonacci',
+  ticket: null, accepted: null, roundStartedAt: null, revealedAt: null, ...s,
+});
 
 describe('summarize', () => {
-  it('status before reveal', () => {
-    expect(summarize(snap({ participants: ['Ana', 'Ben', 'Cai'], users: { Ana: 5 } })).status)
-      .toBe('Waiting on Ben, Cai');
-    expect(summarize(snap({ participants: ['Ana', 'Ben', 'Cai'], users: { Ana: 5, Ben: 3, Cai: 'coffee' } })).status)
-      .toBe('Everyone has voted');
-    expect(summarize(snap({})).status).toBe('Enter your name to take a seat');
+  it('most likely is the median of numeric votes', () => {
+    expect(summarize(snap({ users: { A: 3, B: 5, C: 8 } })).mostLikely).toBe(5);
   });
 
-  it('status after reveal with numbers', () => {
-    const users = { a: 5, b: 5, c: 8, d: 3, e: 5, f: 8, g: 5, h: 8, i: 'coffee', j: 'coffee' };
-    const s = summarize(snap({ participants: Object.keys(users), users, revealed: true }));
-    expect(s.average).toBe(5.9);
-    expect(s.voteCount).toBe(8);
-    expect(s.coffeeCount).toBe(2);
-    expect(s.status).toBe('8 votes, average 5.9, 2 coffee');
-
-    const noCoffee = summarize(snap({ users: { a: 5, b: 8 }, revealed: true }));
-    expect(noCoffee.status).toBe('2 votes, average 6.5');
+  it('an even count takes the lower middle, so it stays on the scale', () => {
+    expect(summarize(snap({ users: { A: 3, B: 5, C: 8, D: 13 } })).mostLikely).toBe(5);
+    expect(summarize(snap({ users: { A: 2, B: 5 } })).mostLikely).toBe(2);
   });
 
-  it('T-shirt round', () => {
-    const s = summarize(snap({ users: { a: 'M-Green', b: 'M-Green', c: 'L-Red' }, revealed: true }));
-    expect(s.average).toBeNull();
-    expect(s.mostCommonSize).toBe('M-Green');
-    expect(s.status).toBe('3 votes, mostly M-Green');
+  it('? and coffee are ignored by the median and the spread', () => {
+    const s = summarize(snap({ users: { A: 1, B: '?', C: 'coffee', D: 13 } }));
+    expect(s.mostLikely).toBe(1);
+    expect(s.spread).toEqual({ low: 1, high: 13 });
   });
 
-  it('agreement', () => {
-    expect(summarize(snap({ users: { Ana: 5, Ben: '5', Dee: 'coffee' } })).agreement).toBe(true);
-    expect(summarize(snap({ users: { Ana: 5 } })).agreement).toBe(false);
-    expect(summarize(snap({ users: { Ana: 5, Ben: 8 } })).agreement).toBe(false);
+  it('no numeric votes means no most likely value and no spread', () => {
+    const s = summarize(snap({ users: { A: '?', B: 'coffee' } }));
+    expect(s.mostLikely).toBeNull();
+    expect(s.spread).toBeNull();
+  });
+
+  it('T-shirt rooms take the middle size in scale order', () => {
+    const s = summarize(snap({ scale: 'tshirt', users: { A: 'XL-Red', B: 'S-Green', C: 'M-Yellow' } }));
+    expect(s.mostLikely).toBe('M-Yellow');
+    expect(s.spread).toEqual({ low: 'S-Green', high: 'XL-Red' });
+  });
+
+  it('voted count leaves out coffee but the total counts every seat', () => {
+    const s = summarize(snap({ participants: ['A', 'B', 'C', 'D'], users: { A: 5, B: '?', C: 'coffee' } }));
+    expect(s.votedCount).toBe(2);
+    expect(s.total).toBe(4);
+    expect(s.waitingOn).toEqual(['D']);
   });
 
   it('a voter who disconnected keeps a seat', () => {
@@ -44,15 +48,14 @@ describe('summarize', () => {
     expect(s.waitingOn).toEqual(['Ben']);
   });
 
-  it('seats are ordered by name, not by connection order', () => {
+  it('seats are ordered by name, with me first so I sit at the bottom', () => {
     expect(summarize(snap({ participants: ['cai', 'Ben', 'Ana'] })).seats).toEqual(['Ana', 'Ben', 'cai']);
+    expect(summarize(snap({ participants: ['cai', 'Ben', 'Ana'] }), 'Ben').seats).toEqual(['Ben', 'cai', 'Ana']);
   });
 
-  it('a single vote reports singular', () => {
-    expect(summarize(snap({ users: { Ana: 5 }, revealed: true })).status).toBe('1 vote, average 5');
-  });
-
-  it('everyone on coffee', () => {
-    expect(summarize(snap({ users: { Ana: 'coffee' }, revealed: true })).status).toBe('No votes, 1 coffee');
+  it('agreement needs two or more matching real votes', () => {
+    expect(summarize(snap({ users: { A: 5, B: 5, C: 'coffee' } })).agreement).toBe(true);
+    expect(summarize(snap({ users: { A: 5 } })).agreement).toBe(false);
+    expect(summarize(snap({ users: { A: 5, B: '?' } })).agreement).toBe(false);
   });
 });

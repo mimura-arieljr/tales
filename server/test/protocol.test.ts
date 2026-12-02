@@ -22,10 +22,37 @@ describe('parseClientMessage', () => {
       .toEqual({ action: 'submitSelection', roomId: 'room01', userId: 'Ben', selection: 5 });
   });
 
-  it('accepts coffee and T-shirt sizes, rejects unknown values', () => {
-    expect(parseClientMessage({ action: 'submitSelection', roomId: 'room01', userId: 'Ana', selection: 'coffee' })).not.toBeNull();
-    expect(parseClientMessage({ action: 'submitSelection', roomId: 'room01', userId: 'Ana', selection: 'M-Green' })).not.toBeNull();
-    expect(parseClientMessage({ action: 'submitSelection', roomId: 'room01', userId: 'Ana', selection: '4' })).toBeNull();
+  it('accepts 0, ?, coffee and T-shirt sizes, rejects unknown values and the old 34', () => {
+    const vote = (selection: unknown) => parseClientMessage({ action: 'submitSelection', roomId: 'room01', userId: 'Ana', selection });
+    expect(vote('0')).toMatchObject({ selection: 0 });
+    expect(vote('?')).toMatchObject({ selection: '?' });
+    expect(vote('coffee')).not.toBeNull();
+    expect(vote('M-Green')).not.toBeNull();
+    expect(vote('4')).toBeNull();
+    expect(vote(34)).toBeNull();
+  });
+
+  it('setTicket keeps a valid http(s) link, clears on blank, rejects anything else', () => {
+    const ticket = (url: unknown) => parseClientMessage({ action: 'setTicket', roomId: 'room01', url });
+    expect(ticket(' https://acme.atlassian.net/browse/PAY-214 '))
+      .toEqual({ action: 'setTicket', roomId: 'room01', url: 'https://acme.atlassian.net/browse/PAY-214' });
+    expect(ticket('')).toEqual({ action: 'setTicket', roomId: 'room01', url: null });
+    expect(ticket('javascript:alert(1)')).toBeNull();
+    expect(ticket(42)).toBeNull();
+  });
+
+  it('accept takes a numeric or T-shirt value, not ? or coffee', () => {
+    const accept = (value: unknown) => parseClientMessage({ action: 'accept', roomId: 'room01', value });
+    expect(accept('5')).toEqual({ action: 'accept', roomId: 'room01', value: 5 });
+    expect(accept('M-Green')).toEqual({ action: 'accept', roomId: 'room01', value: 'M-Green' });
+    expect(accept('?')).toBeNull();
+    expect(accept('coffee')).toBeNull();
+  });
+
+  it('setScale takes fibonacci or tshirt only', () => {
+    expect(parseClientMessage({ action: 'setScale', roomId: 'room01', scale: 'tshirt' }))
+      .toEqual({ action: 'setScale', roomId: 'room01', scale: 'tshirt' });
+    expect(parseClientMessage({ action: 'setScale', roomId: 'room01', scale: 'powers' })).toBeNull();
   });
 
   it('rejects setName with empty or 31-char names, bad JSON, unknown actions', () => {

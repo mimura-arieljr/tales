@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { layoutSeats } from './seating';
 
-const TOP_BAND = 24;
-const BOTTOM_BAND = 28;
+const TOP_BAND = 8;
+const BOTTOM_BAND = 8;
 const NAME_H = 16;
 
 // Counts rings by grouping radii that differ by less than 1px.
@@ -12,6 +12,13 @@ function distinctRadii(seats: { x: number; y: number }[], c: { x: number; y: num
 }
 
 describe('layoutSeats', () => {
+  it('seat 0 can start at the bottom so the viewer sits there', () => {
+    const { seats, center } = layoutSeats(8, 480, 480, 'bottom');
+    expect(seats[0]!.x).toBeCloseTo(center.x);
+    expect(seats[0]!.y).toBeGreaterThan(center.y);
+    expect(seats[4]!.y).toBeLessThan(center.y);
+  });
+
   const counts = [1, 5, 8, 10, 12, 16, 25];
   const sizes: [number, number][] = [[360, 520], [1280, 560]];
 

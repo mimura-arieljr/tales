@@ -60,7 +60,7 @@ describe('TalesStack', () => {
   });
 
   it('routes every client action to the handler', () => {
-    for (const key of ['$connect', '$disconnect', '$default', 'joinRoom', 'setName', 'submitSelection', 'reveal', 'reset', 'ping']) {
+    for (const key of ['$connect', '$disconnect', '$default', 'joinRoom', 'setName', 'submitSelection', 'reveal', 'reset', 'setTicket', 'accept', 'setScale', 'ping']) {
       t.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key });
     }
     t.hasResourceProperties('AWS::ApiGatewayV2::Api', {

@@ -41,9 +41,10 @@ describe('dev server', () => {
     send(c2, { action: 'reveal', roomId: 'room01' });
 
     const want = { participants: ['Ana'], users: { Ana: 5 }, revealed: true };
-    const last = () => got.at(-1) as { payload?: unknown } | undefined;
-    await until(() => JSON.stringify(last()?.payload) === JSON.stringify(want));
-    expect(last()).toEqual({ type: 'room:update', version: expect.any(Number), payload: want });
+    const last = () => got.at(-1) as { payload?: Record<string, unknown> } | undefined;
+    const pick = (p?: Record<string, unknown>) => p && { participants: p.participants, users: p.users, revealed: p.revealed };
+    await until(() => JSON.stringify(pick(last()?.payload)) === JSON.stringify(want));
+    expect(last()).toEqual({ type: 'room:update', version: expect.any(Number), payload: expect.objectContaining(want) });
     c1.close(); c2.close();
   });
 

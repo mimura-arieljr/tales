@@ -92,6 +92,22 @@ describe('RoomConnection', () => {
     conn.close();
   });
 
+  it('sends setTicket, accept and setScale for the joined room', () => {
+    const { conn } = connect();
+    conn.join('room01');
+    expect(conn.setTicket('https://example.com/x')).toBe(false);
+    FakeWebSocket.latest().serverOpen();
+    expect(conn.setTicket('https://example.com/x')).toBe(true);
+    conn.accept(5);
+    conn.setScale('tshirt');
+    expect(FakeWebSocket.latest().sent.slice(-3)).toEqual([
+      { action: 'setTicket', roomId: 'room01', url: 'https://example.com/x' },
+      { action: 'accept', roomId: 'room01', value: 5 },
+      { action: 'setScale', roomId: 'room01', scale: 'tshirt' },
+    ]);
+    conn.close();
+  });
+
   it('vote returns false while closed and true while open', () => {
     const { conn } = connect();
     conn.join('room01');
