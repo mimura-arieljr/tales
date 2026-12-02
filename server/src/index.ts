@@ -99,5 +99,5 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Fibonifty server listening on http://localhost:${PORT}`);
+  console.log(`Tales server listening on http://localhost:${PORT}`);
 });

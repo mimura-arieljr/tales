@@ -100,14 +100,14 @@ export const Index = () => {
 
                     <div className="text-primary text-center z-[3]">
                         <h1 className="text-[30px] md:text-[46px] font-inter font-bold mb-4">
-                            Estimate Smarter, Plan Better -
+                            Estimate Smarter, Plan Better,{' '}
                             <GradientText
                                 colors={["#40ffaa", "#4079ff", "#40ffaa", "#4079ff", "#40ffaa"]}
                                 animationSpeed={3}
                                 showBorder={false}
                                 className="custom-class"
                             >
-                                <span className='text-primary text-[30px] md:text-[46px] font-inter font-bold'>with</span> Fibonifty!
+                                <span className='text-primary text-[30px] md:text-[46px] font-inter font-bold'>with</span> Tales!
                             </GradientText>
                         </h1>
 
@@ -139,7 +139,7 @@ export const Index = () => {
 
             {joined && (
                 <div className="z-[3] w-full max-w-md">
-                    <h1 className="text-2xl font-inter font-bold mb-4 text-center">Fibonifty</h1>
+                    <h1 className="text-2xl font-inter font-bold mb-4 text-center">Tales</h1>
                     <h2 className="text-md font-inter font-thin mb-4 text-center">You are in room: <span className="text-accent">{roomId}</span></h2>
                     <div className="bg-primary rounded-2xl shadow-lg p-6 text-black">
                         <div className="mb-4">

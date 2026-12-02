@@ -1,5 +1,5 @@
 {
-  "name": "fibonifty",
+  "name": "tales",
   "version": "1.0.0",
   "description": "is a minimal, real-time web application that allows agile teams to collaboratively estimate story points. Each team member joins a room, enters their name, submits a point value, and waits for the reveal. Built with WebSockets to ensure everyone stays in sync.",
   "main": "index.js",
@@ -14,12 +14,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mimura-arieljr/fibonifty.git"
+    "url": "git+https://github.com/mimura-arieljr/tales.git"
   },
   "keywords": [],
   "author": "Chock Mimura",
   "license": "ISC",
-  "homepage": "https://github.com/mimura-arieljr/fibonifty#readme",
+  "homepage": "https://github.com/mimura-arieljr/tales#readme",
   "devDependencies": {
     "concurrently": "^9.2.0",
     "npm-run-all": "^4.1.5"
