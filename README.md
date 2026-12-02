@@ -1,128 +1,106 @@
 # Tales
-Tales is a minimal, real-time web application that allows agile teams to collaboratively estimate story points. Each team member joins a room, enters their name, submits a point value, and waits for the reveal. Built with WebSockets to ensure everyone stays in sync.
 
----
+Tales is a minimal, real-time story pointing app for agile teams. Everyone joins a room, takes a seat at a round table, and votes in secret. On reveal the cards turn over and the average appears in the middle.
 
-## 🚀 Features
-
-- 🔗 Real-time collaboration via **Socket.IO**
-- 🏠 Join any room with a custom **Room ID**
-- 👤 Submit your **name** and **story points**
-- 🙈 Points remain hidden until revealed
-- 👁 Admin can **reveal** or **reset** votes
-- 💡 Fully client-side UI using Tailwind
-- 🔌 Node.js + Express backend
-
----
-
-## 🖼 Preview
 ![App Preview](client/public/images/tales.png)
 
 ---
 
-## 🛠 Tech Stack
+## Features
 
-- **Node.js**
-- **Express.js**
-- **Socket.IO**
-- **Bootstrap 5**
-- **Vanilla JavaScript / HTML**
+- Real-time rooms over WebSockets
+- Join any room with a custom room ID, or generate one
+- Seats appear as people enter their name, so you can see who hasn't voted
+- Story points (Fibonacci) or T-shirt sizes, plus a coffee-break card
+- Votes stay hidden until someone reveals them, then the average (or most common size) shows in the middle
+- Reset clears the votes and keeps everyone seated
+- Respects the system "reduce motion" setting
+
+## Tech stack
+
+- **Client:** React, Vite, Tailwind CSS, Motion, lucide-react
+- **Server:** TypeScript room logic shared by an AWS Lambda handler and a local `ws` dev server
+- **Hosting:** S3 + CloudFront for the site, API Gateway WebSockets + Lambda + DynamoDB for rooms, all in AWS CDK
+
+```
+Browser --HTTPS--> CloudFront --> S3 (site + config.json)
+Browser --WSS----> API Gateway WebSocket API --> Lambda --> DynamoDB
+```
+
+## Project structure
+
+```
+client/   React app
+server/   Room logic, Lambda handler, local dev server
+shared/   Message types and validation used by client and server
+cdk/      AWS CDK app (TalesStack)
+```
 
 ---
 
-## 📦 Installation
+## Run locally
 
-### 1. Clone the Repository
+Requires Node.js 22 or later.
 
 ```bash
 git clone https://github.com/mimura-arieljr/tales.git
 cd tales
-```
-
-### 2. Install Dependencies
-
-On the root folder,
-```bash
-npm install
-```
-This installs dependencies on the root.
-
-Then on the same directory, run:
-```
-npm run build
-```
-
-This installs all dependecies for both client and server
-
----
-
-## ▶️ Run the App
-
-On the root folder, run:
-```bash
+npm run setup
 npm run dev
 ```
 
-This runs both client and server
+Open http://localhost:5173. The client talks to the local WebSocket server on `ws://localhost:3001`.
 
----
+Run all tests:
 
-## 🔧 Project Structure
-
-```
-├── 📁 client/
-│   ├── 📁 public/
-│   │   └── 📁 fonts/
-│   │   └── 📁 images/
-│   ├── 📁 src/
-│   │   ├── 📁 assets/
-│   │   ├── 📁 components/
-│   │   │   ├── 📁 animation/
-│   │   │   │   ├── 📄 GradientText.tsx
-│   │   │   │   └── 📄 Threads.tsx
-│   │   │   ├── 📄 Dropdown.tsx
-│   │   │   ├── 📄 Index.tsx
-│   │   │   └── 📄 Users.tsx
-│   │   ├── 📁 pages/
-│   │   │   └── 📄 Home.tsx
-│   │   ├── 📄 App.tsx
-│   │   ├── 🎨 index.css
-│   │   ├── 📄 main.tsx
-│   │   └── 📄 vite-env.d.ts
-│   ├── 📖 README.md
-│   ├── 📄 eslint.config.js
-│   ├── 🌐 index.html
-│   ├── 📄 package.json
-│   ├── 📄 tsconfig.app.json
-│   ├── 📄 tsconfig.json
-│   ├── 📄 tsconfig.node.json
-│   └── 📄 vite.config.ts
-├── 📁 server/
-│   ├── 📁 src/
-│   │   └── 📄 index.ts
-│   ├── 📄 package.json
-│   └── 📄 tsconfig.json
-├── 📖 README.md
-└── 📄 package.json
+```bash
+npm test
 ```
 
 ---
 
-## ⚙️ How It Works
+## Deploy to AWS
 
-1. **User enters a Room ID** to join a shared session.
-2. They input a **name** and select **story points** to submit.
-3. Submissions are stored in a shared object for the room.
-4. Points remain hidden until the host clicks **Reveal**.
-5. A **Reset** button clears submissions for the next round.
+Tales deploys as one CloudFormation stack, `TalesStack`, in `ap-southeast-2` using the `chock-master` AWS profile. For one team that meets weekly, it costs a few cents a month at most.
 
----
+### One-time setup
 
-## 📌 Future Improvements
+1. Check you are in the right account:
+   ```bash
+   aws sts get-caller-identity --profile chock-master
+   ```
+2. Bootstrap CDK in the region (skip if `CDKToolkit` already exists there):
+   ```bash
+   cd cdk && npx cdk bootstrap aws://<account-id>/ap-southeast-2 --profile chock-master
+   ```
 
-- [ ] Admin vs Participant roles
-- [ ] Persistent rooms with history
-- [ ] Shareable invite links
-- [ ] Timed voting sessions
+### Deploy
 
+```bash
+npm run deploy -- -c alertEmail=you@example.com
+```
 
+- The email receives the monthly budget alerts. It is passed at deploy time and never committed.
+- The outputs print `SiteUrl` (share this with the team) and `WebSocketUrl`.
+
+### After the first deploy
+
+- Confirm the AWS Budgets subscription email.
+- Activate the `app` cost allocation tag in the Billing console (Billing > Cost allocation tags). The `$1/month` budget filters on `app=tales`, and activation can take up to 24 hours.
+
+### Cost guards
+
+- API Gateway stage throttling: 5 requests/second, burst 20.
+- At most 25 connections per room.
+- Rooms expire 24 hours after their last activity.
+- A $1/month budget emails you at 80% actual and 100% forecast spend.
+
+### Stopping it
+
+There is no automatic shut-off. If the budget alert fires:
+
+- **Pause:** in the API Gateway console, open the WebSocket API, stage `prod`, and set default route throttling to 0.
+- **Remove everything:**
+  ```bash
+  cd cdk && npx cdk destroy --profile chock-master -c alertEmail=you@example.com
+  ```
