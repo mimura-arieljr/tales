@@ -1,32 +1,27 @@
 import Dropdown from './dropdown';
 import Threads from './animation/Threads';
-import { useState, useEffect } from 'react';
-import io from 'socket.io-client';
+import { useState, useEffect, useRef } from 'react';
 import GradientText from './animation/GradientText'
 import { Coffee, View, RotateCcw, VenetianMask, UserRoundCheck, CircleAlert } from 'lucide-react';
 import Toast from 'react-hot-toast';
 import Footer from "./Footer"
+import { STORY_POINTS, TSHIRT_SIZES, COFFEE, type Selection } from '../../../shared/protocol';
+import { loadConfig } from '../lib/config';
+import { useRoom } from '../hooks/useRoom';
 
-
-// For running the project locally and forwarding the port to public, use FORWARDED_DEV_SERVER
-// For running the project locally and for development and testing, use LOCAL_SERVER
-
-const FORWARDED_DEV_SERVER='https://2c3g9tq8-3001.asse.devtunnels.ms/'
-// const LOCAL_SERVER='http://localhost:3001'
-
-const socket = io(FORWARDED_DEV_SERVER, { transports: ['websocket'] });
-
-const StoryPoints: number[] = [1, 2, 3, 5, 8, 13, 21, 34];
-const TShirtSizes: string[] = ['XS-Green', 'XS-Yellow', 'XS-Red', 'S-Green', 'S-Yellow', 'S-Red', 'M-Green', 'M-Yellow', 'M-Red', 'L-Green', 'L-Yellow', 'L-Red', 'XL-Green', 'XL-Yellow', 'XL-Red'];
+const NAME_COMMIT_MS = 600;
 
 export const Index = () => {
     const [roomId, setRoomId] = useState('');
     const [joined, setJoined] = useState(false);
     const [userId, setUserId] = useState('');
     const [estimateType, setEstimateType] = useState<'story' | 'tshirt'>('story');
-    const [selection, setSelection] = useState<string | number | ''>('');
-    const [users, setUsers] = useState<Record<string, number | string>>({});
-    const [revealed, setRevealed] = useState(false);
+    const [selection, setSelection] = useState<Selection | ''>('');
+    const [wsUrl, setWsUrl] = useState<string | null>(null);
+    const room = useRoom(wsUrl);
+    const users = room.snapshot.users;
+    const revealed = room.snapshot.revealed;
+    const nameTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
     const toasterProps = {
         style: {
@@ -37,28 +32,26 @@ export const Index = () => {
         icon: <CircleAlert className="text-red-500" />
     };
 
-    // Listen for room updates from the server
     useEffect(() => {
-        const handler = (payload: { users: Record<string, number | string>; revealed: boolean }) => {
-            setUsers(payload.users || {});
-            setRevealed(!!payload.revealed);
-        };
-        socket.on('room:update', handler);
-        return () => {
-            socket.off('room:update', handler);
-        };
+        loadConfig()
+            .then((c) => setWsUrl(c.wsUrl))
+            .catch(() => Toast.error("Can't reach the Tales server. Try refreshing.", { ...toasterProps }));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    useEffect(() => () => clearTimeout(nameTimer.current), []);
 
-    const storyOptions = (StoryPoints.filter((v) => typeof v === 'number') as number[]);
-    const tshirtOptions = (TShirtSizes.filter((v) => typeof v === 'string') as string[]);
+    const storyOptions = [...STORY_POINTS];
+    const tshirtOptions = [...TSHIRT_SIZES];
 
     const joinRoom = () => {
-        if (!roomId.trim() || roomId.length < 6) {
+        const id = roomId.trim();
+        if (id.length < 6 || id.length > 32) {
             Toast.error('Please enter a valid room ID', { ...toasterProps });
             return;
         }
-        socket.emit('joinRoom', { roomId, userId });
+        setRoomId(id);
+        room.join(id);
         setJoined(true);
     };
 
@@ -67,7 +60,20 @@ export const Index = () => {
         setRoomId(id);
     };
 
-    const submitPoints = (newSelection?: string | number) => {
+    // Seat the person once they stop typing, press Enter, or leave the field.
+    const commitName = (name: string) => {
+        clearTimeout(nameTimer.current);
+        const trimmed = name.trim();
+        if (trimmed) room.setName(trimmed);
+    };
+
+    const onNameChange = (name: string) => {
+        setUserId(name);
+        clearTimeout(nameTimer.current);
+        nameTimer.current = setTimeout(() => commitName(name), NAME_COMMIT_MS);
+    };
+
+    const submitPoints = (newSelection?: Selection) => {
         if (!userId.trim()) {
             Toast.error('Please enter your name', { ...toasterProps });
             return;
@@ -77,17 +83,20 @@ export const Index = () => {
             Toast.error('Please choose an estimate', { ...toasterProps });
             return;
         }
-        socket.emit('submitSelection', { roomId, userId, selection: finalSelection });
+        commitName(userId);
+        if (!room.vote(userId.trim(), finalSelection)) {
+            Toast.error('Reconnecting...', { ...toasterProps });
+            return;
+        }
         setSelection('');
     };
 
     const revealPoints = () => {
-        socket.emit('reveal', { roomId });
+        if (!room.reveal()) Toast.error('Reconnecting...', { ...toasterProps });
     };
 
     const resetEntries = () => {
-        socket.emit('reset', { roomId });
-        setUsers({});
+        if (!room.reset()) Toast.error('Reconnecting...', { ...toasterProps });
     };
 
     return (
@@ -148,7 +157,9 @@ export const Index = () => {
                                 className="mb-3 w-full border-b-2 border-secondary px-1 py-2 font-inter outline-none focus:outline-none focus:border-b-2 focus:border-secondary active:border-secondary caret-accent"
                                 placeholder="Name"
                                 value={userId}
-                                onChange={(e) => setUserId(e.target.value)}
+                                onChange={(e) => onNameChange(e.target.value)}
+                                onBlur={() => commitName(userId)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') commitName(userId); }}
                             />
 
                             <div className="flex gap-3 mb-3">
@@ -170,7 +181,7 @@ export const Index = () => {
                                 </div>
                                 <button
                                     type="button"
-                                    onClick={() => submitPoints("coffee")}
+                                    onClick={() => submitPoints(COFFEE)}
                                 >
                                     <Coffee className="inline mr-1 border border-secondary p-1 rounded hover:scale-110" />
                                 </button>

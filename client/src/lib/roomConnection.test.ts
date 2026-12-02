@@ -1,0 +1,94 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeWebSocket } from '../test/fakeWebSocket';
+import { RoomConnection, backoffDelay } from './roomConnection';
+
+function connect(onSnapshot = vi.fn()) {
+  const conn = new RoomConnection({
+    url: 'ws://test',
+    onSnapshot,
+    WebSocketImpl: FakeWebSocket as unknown as typeof WebSocket,
+  });
+  return { conn, onSnapshot };
+}
+
+beforeEach(() => { FakeWebSocket.reset(); vi.useFakeTimers(); });
+afterEach(() => vi.useRealTimers());
+
+describe('RoomConnection', () => {
+  it('sends joinRoom then setName on open, and again after a reconnect', () => {
+    const { conn } = connect();
+    conn.join('room01');
+    conn.setName('Ana');
+    FakeWebSocket.latest().serverOpen();
+    const expected = [
+      { action: 'joinRoom', roomId: 'room01', userId: '' },
+      { action: 'setName', roomId: 'room01', userId: 'Ana' },
+    ];
+    expect(FakeWebSocket.latest().sent).toEqual(expected);
+
+    FakeWebSocket.latest().serverClose();
+    vi.advanceTimersByTime(1000);
+    FakeWebSocket.latest().serverOpen();
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(FakeWebSocket.latest().sent).toEqual(expected);
+    conn.close();
+  });
+
+  it('reconnect delays are 1s, 2s, 4s ... capped at 30s and reset after open', () => {
+    expect([0, 1, 2, 3, 4, 5, 6].map(backoffDelay)).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000]);
+
+    const { conn } = connect();
+    FakeWebSocket.latest().serverClose();
+    vi.advanceTimersByTime(999);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+
+    FakeWebSocket.latest().serverClose();
+    vi.advanceTimersByTime(1999);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(FakeWebSocket.instances).toHaveLength(3);
+
+    FakeWebSocket.latest().serverOpen();
+    FakeWebSocket.latest().serverClose();
+    vi.advanceTimersByTime(1000);
+    expect(FakeWebSocket.instances).toHaveLength(4);
+    conn.close();
+  });
+
+  it('sends ping every 300000 ms while open and stops when closed', () => {
+    const { conn } = connect();
+    const ws = FakeWebSocket.latest();
+    ws.serverOpen();
+    vi.advanceTimersByTime(300_000);
+    expect(ws.sent).toEqual([{ action: 'ping' }]);
+    conn.close();
+    vi.advanceTimersByTime(600_000);
+    expect(ws.sent).toEqual([{ action: 'ping' }]);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it('parses room:update and calls onSnapshot; ignores malformed frames', () => {
+    const { conn, onSnapshot } = connect();
+    const ws = FakeWebSocket.latest();
+    ws.serverOpen();
+    const payload = { participants: ['Ana'], users: { Ana: 5 }, revealed: false };
+    ws.receive(JSON.stringify({ type: 'room:update', payload }));
+    ws.receive('{nope');
+    ws.receive(JSON.stringify({ type: 'other' }));
+    expect(onSnapshot).toHaveBeenCalledTimes(1);
+    expect(onSnapshot).toHaveBeenCalledWith(payload);
+    conn.close();
+  });
+
+  it('vote returns false while closed and true while open', () => {
+    const { conn } = connect();
+    conn.join('room01');
+    expect(conn.vote('Ana', 5)).toBe(false);
+    FakeWebSocket.latest().serverOpen();
+    expect(conn.vote('Ana', 5)).toBe(true);
+    expect(FakeWebSocket.latest().sent.at(-1)).toEqual({ action: 'submitSelection', roomId: 'room01', userId: 'Ana', selection: 5 });
+    conn.close();
+  });
+});
