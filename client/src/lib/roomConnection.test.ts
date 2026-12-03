@@ -108,6 +108,20 @@ describe('RoomConnection', () => {
     conn.close();
   });
 
+  it('leave sends leaveRoom and forgets the room, so a reconnect does not rejoin', () => {
+    const { conn } = connect();
+    conn.join('room01');
+    FakeWebSocket.latest().serverOpen();
+    conn.leave();
+    expect(FakeWebSocket.latest().sent.at(-1)).toEqual({ action: 'leaveRoom', roomId: 'room01' });
+    expect(conn.vote('Ana', 5)).toBe(false);
+    FakeWebSocket.latest().serverClose();
+    vi.advanceTimersByTime(1000);
+    FakeWebSocket.latest().serverOpen();
+    expect(FakeWebSocket.latest().sent).toEqual([]);
+    conn.close();
+  });
+
   it('vote returns false while closed and true while open', () => {
     const { conn } = connect();
     conn.join('room01');

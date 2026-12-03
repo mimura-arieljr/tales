@@ -32,6 +32,7 @@ export interface RoomStore {
   setConnectionName(roomId: string, connectionId: string, userId: string): Promise<void>;
   removeConnection(connectionId: string): Promise<string | null>;
   putVote(roomId: string, userId: string, selection: Selection): Promise<void>;
+  deleteVote(roomId: string, userId: string): Promise<void>;
   clearVotes(roomId: string): Promise<void>;
   updateMeta(roomId: string, patch: MetaPatch): Promise<void>;
   /** Atomically increments and returns the room's version. */
@@ -85,6 +86,16 @@ export async function handleClientMessage(
       }
       if (msg.userId) await store.setConnectionName(msg.roomId, connectionId, msg.userId);
       if (room.roundStartedAt === null) await store.updateMeta(msg.roomId, { roundStartedAt: now });
+      return broadcast(store, msg.roomId);
+    }
+    case 'leaveRoom': {
+      if ((await store.getRoomOf(connectionId)) !== msg.roomId) return null;
+      const room = await store.getRoom(msg.roomId);
+      const name = room.connections[connectionId];
+      await store.removeConnection(connectionId);
+      // Drop the vote too, unless another tab with the same name is still here.
+      const stillHere = Object.entries(room.connections).some(([c, n]) => c !== connectionId && n === name);
+      if (name && !stillHere) await store.deleteVote(msg.roomId, name);
       return broadcast(store, msg.roomId);
     }
     case 'setName':

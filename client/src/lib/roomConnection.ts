@@ -46,6 +46,13 @@ export class RoomConnection {
     this.send({ action: 'joinRoom', roomId, userId: this.userId });
   }
 
+  /** Leaves the room and forgets it, so a reconnect does not rejoin. */
+  leave(): void {
+    if (this.roomId) this.send({ action: 'leaveRoom', roomId: this.roomId });
+    this.roomId = null;
+    this.lastVersion = 0;
+  }
+
   setName(userId: string): void {
     this.userId = userId;
     if (this.roomId && userId) this.send({ action: 'joinRoom', roomId: this.roomId, userId });

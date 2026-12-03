@@ -17,6 +17,11 @@ describe('RoundTable', () => {
     expect(screen.queryByText('5')).not.toBeInTheDocument();
   });
 
+  it('a face-down card shows the mask, like Fibonifty', () => {
+    render(<RoundTable snapshot={snap({ participants: ['Ana'], users: { Ana: 5 } })} />);
+    expect(screen.getByLabelText('Ana has voted').querySelector('[data-testid="card-back"] svg')).not.toBeNull();
+  });
+
   it('before reveal, the center shows n/total voted, leaving coffee out of n', () => {
     render(<RoundTable snapshot={snap({ participants: ['A', 'B', 'C'], users: { A: 5, B: 'coffee' } })} />);
     const center = screen.getByTestId('table-center');

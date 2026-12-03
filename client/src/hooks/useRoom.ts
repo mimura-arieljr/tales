@@ -29,6 +29,7 @@ export function useRoom(wsUrl: string | null) {
 
   const actions = useMemo(() => ({
     join: (id: string) => { roomId.current = id; conn.current?.join(id); },
+    leave: () => { roomId.current = null; conn.current?.leave(); setSnapshot(EMPTY_SNAPSHOT); },
     setName: (userId: string) => { name.current = userId; conn.current?.setName(userId); },
     vote: (userId: string, selection: Selection) => conn.current?.vote(userId, selection) ?? false,
     reveal: () => conn.current?.reveal() ?? false,

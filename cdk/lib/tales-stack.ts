@@ -15,7 +15,7 @@ import { BucketDeployment, Source } from 'aws-cdk-lib/aws-s3-deployment';
 import type { Construct } from 'constructs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CLIENT_ROUTES = ['joinRoom', 'setName', 'submitSelection', 'reveal', 'reset', 'setTicket', 'accept', 'setScale', 'ping'];
+const CLIENT_ROUTES = ['joinRoom', 'leaveRoom', 'setName', 'submitSelection', 'reveal', 'reset', 'setTicket', 'accept', 'setScale', 'ping'];
 
 /**
  * Tales: static client on S3 + CloudFront, rooms on API Gateway WebSockets + Lambda + DynamoDB.

@@ -36,8 +36,8 @@ export function SettingsDialog({ open, scale, onScale, onClose }: Props) {
               {OPTIONS.map((o) => (
                 <label
                   key={o.value}
-                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${
-                    choice === o.value ? 'border-accent' : 'border-border-strong'
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+                    choice === o.value ? 'border-accent' : 'border-border-strong hover:border-[#5a5a64] hover:bg-[#232329]'
                   }`}
                 >
                   <input
@@ -58,10 +58,10 @@ export function SettingsDialog({ open, scale, onScale, onClose }: Props) {
           </fieldset>
           <p className="mt-3 text-xs text-muted">Changing the scale starts a new round for everyone.</p>
           <div className="mt-5 flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="h-11 rounded-lg border border-border-strong px-4 text-sm font-semibold">
+            <button type="button" onClick={onClose} className="h-11 rounded-lg border border-border-strong px-4 text-sm font-semibold transition-colors hover:border-[#5a5a64] hover:bg-[#232329]">
               Cancel
             </button>
-            <button type="button" onClick={save} className="h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent">
+            <button type="button" onClick={save} className="h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent transition-colors hover:bg-[#f8cad7]">
               Save
             </button>
           </div>

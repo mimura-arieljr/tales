@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TopBar } from './TopBar';
 
 const props = {
-  roomId: 'S2FIHX', inviteUrl: 'https://tales.example/?room=S2FIHX', name: 'Chock', revealed: false,
-  onRename: vi.fn(), onNewRound: vi.fn(), onReveal: vi.fn(), onOpenSettings: vi.fn(),
+  roomId: 'S2FIHX', inviteUrl: 'https://tales.example/?room=S2FIHX', name: 'Chock',
+  onRename: vi.fn(), onOpenSettings: vi.fn(), onExit: vi.fn(),
 };
 
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
@@ -20,29 +20,6 @@ describe('TopBar', () => {
     await user.click(btn);
     expect(writeText).toHaveBeenCalledWith('https://tales.example/?room=S2FIHX');
     expect(btn).toHaveTextContent('Copied');
-  });
-
-  it('New round needs a second click to confirm, and the confirm expires', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    render(<TopBar {...props} />);
-    await user.click(screen.getByRole('button', { name: 'New round' }));
-    expect(props.onNewRound).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Confirm new round' }));
-    expect(props.onNewRound).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByRole('button', { name: 'New round' }));
-    act(() => { vi.advanceTimersByTime(4100); });
-    expect(screen.getByRole('button', { name: 'New round' })).toBeInTheDocument();
-  });
-
-  it('Reveal votes calls onReveal, and is disabled once revealed', async () => {
-    const user = userEvent.setup();
-    const { rerender } = render(<TopBar {...props} />);
-    await user.click(screen.getByRole('button', { name: 'Reveal votes' }));
-    expect(props.onReveal).toHaveBeenCalled();
-    rerender(<TopBar {...props} revealed />);
-    expect(screen.getByRole('button', { name: 'Reveal votes' })).toBeDisabled();
   });
 
   it('the name chip can be edited', async () => {
@@ -60,5 +37,18 @@ describe('TopBar', () => {
     render(<TopBar {...props} />);
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     expect(props.onOpenSettings).toHaveBeenCalled();
+  });
+
+  it('Exit room calls onExit', async () => {
+    const user = userEvent.setup();
+    render(<TopBar {...props} />);
+    await user.click(screen.getByRole('button', { name: 'Exit room' }));
+    expect(props.onExit).toHaveBeenCalled();
+  });
+
+  it('round controls are not in the top bar any more', () => {
+    render(<TopBar {...props} />);
+    expect(screen.queryByRole('button', { name: 'Reveal votes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New round' })).not.toBeInTheDocument();
   });
 });

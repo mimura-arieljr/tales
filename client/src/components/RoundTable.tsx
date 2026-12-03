@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useAnimate } from 'motion/react';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
-import { Coffee } from 'lucide-react';
+import { Coffee, VenetianMask } from 'lucide-react';
 import { COFFEE, type RoomSnapshot, type Selection } from '../../../shared/protocol';
 import { layoutSeats } from '../lib/seating';
 import { summarize } from '../lib/summary';
@@ -101,9 +101,12 @@ function Seat({ name, vote, revealed, order, me, glow, chipW, chipH, seatW, toCe
               >
                 {(!reduce || !revealed) && (
                   <div
-                    className="absolute inset-0 rounded-md border border-[#45454e] bg-border-strong"
+                    data-testid="card-back"
+                    className="absolute inset-0 flex items-center justify-center rounded-md border border-secondary/40 bg-accent-themed text-primary shadow-sm"
                     style={{ backfaceVisibility: 'hidden' }}
-                  />
+                  >
+                    <VenetianMask aria-hidden="true" strokeWidth={1} style={{ width: chipW * 0.55, height: chipW * 0.55 }} />
+                  </div>
                 )}
                 {revealed && (
                   <div

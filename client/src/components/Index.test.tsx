@@ -54,7 +54,35 @@ describe('Index', () => {
     render(<Index />);
     await user.type(screen.getByRole('textbox', { name: 'Room code' }), 'abc');
     await user.click(screen.getByRole('button', { name: 'Join' }));
-    expect(toast).toHaveBeenCalledWith('Room codes are 6 to 32 characters.', expect.anything());
+    expect(toast).toHaveBeenCalledWith('Room codes are 4 to 6 letters or numbers.', expect.anything());
+    expect(window.location.search).toBe('');
+  });
+
+  it('pasting an invite link into Room code keeps just the code', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('tales:name', 'Chock');
+    render(<Index />);
+    const field = screen.getByRole('textbox', { name: 'Room code' });
+    await user.click(field);
+    await user.paste('https://dbo06dca582w5.cloudfront.net/?room=S2FIHX');
+    expect(field).toHaveValue('S2FIHX');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    expect(window.location.search).toBe('?room=S2FIHX');
+  });
+
+  it('a bad ?room= in the URL shows the landing instead of a room', () => {
+    window.history.replaceState(null, '', '/?room=sprint-planning');
+    render(<Index />);
+    expect(screen.getByRole('button', { name: 'Create a room' })).toBeInTheDocument();
+  });
+
+  it('Exit room goes back to the landing and clears the room from the URL', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('tales:name', 'Chock');
+    window.history.replaceState(null, '', '/?room=S2FIHX');
+    render(<Index />);
+    await user.click(await screen.findByRole('button', { name: 'Exit room' }));
+    expect(screen.getByRole('button', { name: 'Create a room' })).toBeInTheDocument();
     expect(window.location.search).toBe('');
   });
 

@@ -30,6 +30,7 @@ export function createMemoryStore(): RoomStore {
       return id;
     },
     async putVote(id, userId, sel: Selection) { room(id).votes[userId] = sel; },
+    async deleteVote(id, userId) { delete room(id).votes[userId]; },
     async clearVotes(id) { room(id).votes = {}; },
     async updateMeta(id, patch) {
       const r = room(id);

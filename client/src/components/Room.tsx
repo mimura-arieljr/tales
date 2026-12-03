@@ -7,6 +7,7 @@ import Footer from './Footer';
 import { Hand } from './room/Hand';
 import { NamePrompt } from './room/NamePrompt';
 import { NowEstimating } from './room/NowEstimating';
+import { RoundActions } from './room/RoundActions';
 import { RoundLine } from './room/RoundLine';
 import { SettingsDialog } from './room/SettingsDialog';
 import { TopBar } from './room/TopBar';
@@ -16,6 +17,7 @@ interface Props {
   name: string;
   room: ReturnType<typeof useRoom>;
   onName(name: string): void;
+  onExit(): void;
 }
 
 const sent = (ok: boolean) => { if (!ok) Toast.error('Reconnecting...'); return ok; };
@@ -25,7 +27,7 @@ function inviteUrl(roomId: string): string {
 }
 
 /** The room screen: top bar, ticket, table, round line and hand. */
-export function Room({ roomId, name, room, onName }: Props) {
+export function Room({ roomId, name, room, onName, onExit }: Props) {
   const [settings, setSettings] = useState(false);
   const { snapshot } = room;
 
@@ -35,11 +37,9 @@ export function Room({ roomId, name, room, onName }: Props) {
         roomId={roomId}
         inviteUrl={inviteUrl(roomId)}
         name={name || 'Guest'}
-        revealed={snapshot.revealed}
         onRename={onName}
-        onNewRound={() => sent(room.reset())}
-        onReveal={() => sent(room.reveal())}
         onOpenSettings={() => setSettings(true)}
+        onExit={onExit}
       />
 
       <main className="flex flex-col items-center gap-4 px-4">
@@ -58,6 +58,11 @@ export function Room({ roomId, name, room, onName }: Props) {
           selected={snapshot.users[name]}
           locked={snapshot.revealed || !name}
           onVote={(v: Selection) => sent(room.vote(name, v))}
+        />
+        <RoundActions
+          revealed={snapshot.revealed}
+          onNewRound={() => sent(room.reset())}
+          onReveal={() => sent(room.reveal())}
         />
       </main>
 

@@ -78,6 +78,37 @@ describe('room logic', () => {
     expect(out?.recipients).not.toContain('c1');
   });
 
+  it('leaveRoom removes the seat and its vote, and tells everyone else', async () => {
+    const store = createMemoryStore();
+    for (const [c, name] of [['c1', 'Ana'], ['c2', 'Ben']] as const) {
+      await handleClientMessage(store, c, msg({ action: 'joinRoom', roomId: ROOM, userId: name }));
+      await handleClientMessage(store, c, msg({ action: 'submitSelection', roomId: ROOM, userId: name, selection: 5 }));
+    }
+    const out = await handleClientMessage(store, 'c1', msg({ action: 'leaveRoom', roomId: ROOM }));
+    expect(out?.snapshot.participants).toEqual(['Ben']);
+    expect(out?.snapshot.users).toEqual({ Ben: 5 });
+    expect(out?.recipients).toEqual(['c2']);
+    expect(await store.getRoomOf('c1')).toBeNull();
+  });
+
+  it('leaveRoom keeps the vote while another tab with the same name stays', async () => {
+    const store = createMemoryStore();
+    for (const c of ['c1', 'c2']) {
+      await handleClientMessage(store, c, msg({ action: 'joinRoom', roomId: ROOM, userId: 'Ana' }));
+    }
+    await handleClientMessage(store, 'c1', msg({ action: 'submitSelection', roomId: ROOM, userId: 'Ana', selection: 3 }));
+    const out = await handleClientMessage(store, 'c1', msg({ action: 'leaveRoom', roomId: ROOM }));
+    expect(out?.snapshot.participants).toEqual(['Ana']);
+    expect(out?.snapshot.users).toEqual({ Ana: 3 });
+  });
+
+  it('leaveRoom for a room the connection is not in does nothing', async () => {
+    const store = createMemoryStore();
+    await handleClientMessage(store, 'c1', msg({ action: 'joinRoom', roomId: ROOM, userId: 'Ana' }));
+    expect(await handleClientMessage(store, 'c1', msg({ action: 'leaveRoom', roomId: 'room02' }))).toBeNull();
+    expect(await store.getRoomOf('c1')).toBe(ROOM);
+  });
+
   it('room cap rejects the 26th connection', async () => {
     const store = createMemoryStore();
     for (let i = 1; i <= 25; i++) {

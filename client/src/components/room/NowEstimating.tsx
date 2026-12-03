@@ -25,7 +25,7 @@ export function NowEstimating({ roundStartedAt, revealedAt, ticket, onSetTicket 
 
   return (
     <section aria-label="Now estimating" className="flex w-full flex-col items-center gap-2">
-      <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted tabular-nums">Now estimating{timer}</p>
+      <p className="text-sm font-medium uppercase tracking-[0.12em] text-muted tabular-nums">Now estimating{timer}</p>
       <TicketBar ticket={ticket} onSet={onSetTicket} />
     </section>
   );

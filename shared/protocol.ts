@@ -15,6 +15,8 @@ export const UNSURE = '?';
 export const SCALES = ['fibonacci', 'tshirt'] as const;
 export type Scale = (typeof SCALES)[number];
 export const ROOM_CAP = 25;
+/** Room codes: 4 to 6 letters or numbers. The client upper-cases them. */
+export const ROOM_ID = /^[A-Za-z0-9]{4,6}$/;
 
 export type Selection = number | string;
 
@@ -32,6 +34,7 @@ export type ClientMessage =
   | { action: 'joinRoom'; roomId: string; userId?: string }
   | { action: 'setName'; roomId: string; userId: string }
   | { action: 'submitSelection'; roomId: string; userId: string; selection: Selection }
+  | { action: 'leaveRoom'; roomId: string }
   | { action: 'reveal'; roomId: string }
   | { action: 'reset'; roomId: string }
   | { action: 'setTicket'; roomId: string; url: string | null }
@@ -90,8 +93,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
   const m = o as Record<string, unknown>;
   if (m.action === 'ping') return { action: 'ping' };
 
-  const roomId = text(m.roomId, 6, 32);
-  if (!roomId) return null;
+  const roomId = typeof m.roomId === 'string' ? m.roomId.trim() : '';
+  if (!ROOM_ID.test(roomId)) return null;
 
   switch (m.action) {
     case 'joinRoom': {
@@ -110,6 +113,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       const sel = selection(m.selection);
       return userId && sel !== null ? { action: 'submitSelection', roomId, userId, selection: sel } : null;
     }
+    case 'leaveRoom':
     case 'reveal':
     case 'reset':
       return { action: m.action, roomId };

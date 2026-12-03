@@ -6,17 +6,17 @@ import Footer from './Footer';
 import Toast from 'react-hot-toast';
 import { loadConfig } from '../lib/config';
 import { useRoom } from '../hooks/useRoom';
+import { codeFromInput, isRoomCode } from '../lib/roomCode';
 
 const NAME_KEY = 'tales:name';
-const validRoom = (id: string) => id.length >= 6 && id.length <= 32;
 const newRoomCode = () => Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, '0');
 
 const savedName = () => {
     try { return localStorage.getItem(NAME_KEY) ?? ''; } catch { return ''; }
 };
 const roomFromUrl = () => {
-    const id = new URLSearchParams(window.location.search).get('room')?.trim() ?? '';
-    return validRoom(id) ? id : '';
+    const id = new URLSearchParams(window.location.search).get('room')?.trim().toUpperCase() ?? '';
+    return isRoomCode(id) ? id : '';
 };
 
 export const Index = () => {
@@ -54,9 +54,9 @@ export const Index = () => {
     }, []);
 
     const joinRoom = (raw = roomId) => {
-        const id = raw.trim();
-        if (!validRoom(id)) {
-            Toast.error('Room codes are 6 to 32 characters.', { ...toasterProps });
+        const id = raw.trim().toUpperCase();
+        if (!isRoomCode(id)) {
+            Toast.error('Room codes are 4 to 6 letters or numbers.', { ...toasterProps });
             return;
         }
         started.current = true;
@@ -67,13 +67,21 @@ export const Index = () => {
         setJoined(true);
     };
 
+    const exitRoom = () => {
+        room.leave();
+        setJoined(false);
+        setRoomId('');
+        setCode('');
+        window.history.replaceState(null, '', window.location.pathname);
+    };
+
     const changeName = (next: string) => {
         setName(next);
         try { localStorage.setItem(NAME_KEY, next); } catch { /* private mode: keep it for this tab only */ }
         room.setName(next);
     };
 
-    if (joined) return <Room roomId={roomId} name={name} room={room} onName={changeName} />;
+    if (joined) return <Room roomId={roomId} name={name} room={room} onName={changeName} onExit={exitRoom} />;
 
     return (
         <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -90,7 +98,7 @@ export const Index = () => {
                     <button
                         type="button"
                         onClick={() => joinRoom(newRoomCode())}
-                        className="mt-10 h-[52px] w-full rounded-full bg-accent text-base font-semibold text-on-accent"
+                        className="mt-10 h-[52px] w-full rounded-full bg-accent text-base font-semibold text-on-accent transition-colors hover:bg-[#f8cad7]"
                     >
                         Create a room
                     </button>
@@ -110,12 +118,11 @@ export const Index = () => {
                             placeholder="Room code"
                             autoComplete="off"
                             spellCheck={false}
-                            maxLength={32}
                             value={code}
-                            onChange={(e) => setCode(e.target.value.toUpperCase())}
+                            onChange={(e) => setCode(codeFromInput(e.target.value))}
                             className="min-w-0 flex-1 bg-transparent text-base font-semibold uppercase tracking-[0.2em] text-foreground placeholder:text-[#8a8a94] focus:outline-none"
                         />
-                        <button type="submit" className="h-11 rounded-full bg-foreground px-5 text-base font-semibold text-background">
+                        <button type="submit" className="h-11 rounded-full bg-foreground px-5 text-base font-semibold text-background transition-colors hover:bg-white">
                             Join
                         </button>
                     </form>

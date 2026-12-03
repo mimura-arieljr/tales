@@ -97,6 +97,12 @@ describe('createDynamoStore', () => {
     ]));
   });
 
+  it('deleteVote deletes the VOTE# item for that user', async () => {
+    ddb.on(DeleteCommand).resolves({});
+    await store().deleteVote('room01', 'Ana');
+    expect(ddb.commandCalls(DeleteCommand).map((c) => c.args[0].input.Key)).toEqual([{ PK: 'ROOM#room01', SK: 'VOTE#Ana' }]);
+  });
+
   it('removeConnection returns null for an unknown connection', async () => {
     ddb.on(GetCommand).resolves({});
     expect(await store().removeConnection('c9')).toBeNull();

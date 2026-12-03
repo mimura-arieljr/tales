@@ -24,7 +24,7 @@ export function NamePrompt({ onSubmit }: { onSubmit(name: string): void }) {
               onChange={(e) => setName(e.target.value)}
               className="h-11 min-w-0 flex-1 rounded-full border border-border-strong bg-background px-4 text-sm focus:border-accent focus:outline-none"
             />
-            <button type="submit" className="h-11 rounded-full bg-accent px-5 text-sm font-semibold text-on-accent">
+            <button type="submit" className="h-11 rounded-full bg-accent px-5 text-sm font-semibold text-on-accent transition-colors hover:bg-[#f8cad7]">
               Take a seat
             </button>
           </form>

@@ -3,8 +3,8 @@ import { parseClientMessage } from '../../shared/protocol';
 
 describe('parseClientMessage', () => {
   it('parses a JSON string joinRoom and allows an empty userId', () => {
-    expect(parseClientMessage('{"action":"joinRoom","roomId":" sprint-42 ","userId":""}'))
-      .toEqual({ action: 'joinRoom', roomId: 'sprint-42', userId: '' });
+    expect(parseClientMessage('{"action":"joinRoom","roomId":" SPR42 ","userId":""}'))
+      .toEqual({ action: 'joinRoom', roomId: 'SPR42', userId: '' });
   });
 
   it('keeps roomId case', () => {
@@ -12,9 +12,16 @@ describe('parseClientMessage', () => {
       .toEqual({ action: 'reveal', roomId: 'AbC123' });
   });
 
-  it('rejects roomId shorter than 6 or longer than 32', () => {
-    expect(parseClientMessage({ action: 'reveal', roomId: 'abc12' })).toBeNull();
-    expect(parseClientMessage({ action: 'reveal', roomId: 'a'.repeat(33) })).toBeNull();
+  it('accepts 4 to 6 letters or numbers as roomId, nothing else', () => {
+    expect(parseClientMessage({ action: 'reveal', roomId: 'ab12' })).toEqual({ action: 'reveal', roomId: 'ab12' });
+    expect(parseClientMessage({ action: 'reveal', roomId: 'abc' })).toBeNull();
+    expect(parseClientMessage({ action: 'reveal', roomId: 'abc1234' })).toBeNull();
+    expect(parseClientMessage({ action: 'reveal', roomId: 'ab-12' })).toBeNull();
+    expect(parseClientMessage({ action: 'reveal', roomId: 'HTTP://LOCALHOST:5173/?ROOM=AB12' })).toBeNull();
+  });
+
+  it('parses leaveRoom', () => {
+    expect(parseClientMessage({ action: 'leaveRoom', roomId: 'room01' })).toEqual({ action: 'leaveRoom', roomId: 'room01' });
   });
 
   it('trims userId and normalises story-point strings to numbers', () => {

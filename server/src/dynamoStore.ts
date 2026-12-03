@@ -100,6 +100,10 @@ export function createDynamoStore(
       await put({ PK: roomPk(roomId), SK: `VOTE#${userId}`, userId, selection });
     },
 
+    async deleteVote(roomId, userId) {
+      await client.send(new DeleteCommand({ TableName: tableName, Key: { PK: roomPk(roomId), SK: `VOTE#${userId}` } }));
+    },
+
     async clearVotes(roomId) {
       const items = await queryAll({
         KeyConditionExpression: 'PK = :pk AND begins_with(SK, :vote)',

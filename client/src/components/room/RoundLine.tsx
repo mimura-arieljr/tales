@@ -35,7 +35,7 @@ export function RoundLine({ snapshot, me, onAccept }: Props) {
         <button
           type="button"
           onClick={() => onAccept(s.mostLikely!)}
-          className="h-9 rounded-full border border-border-strong px-4 text-sm font-semibold hover:border-accent"
+          className="h-9 rounded-full border border-border-strong px-4 text-sm font-semibold transition-colors hover:border-accent hover:text-accent"
         >
           Accept {String(s.mostLikely)}
         </button>

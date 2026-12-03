@@ -9,7 +9,8 @@ Tales is a minimal, real-time story pointing app for agile teams. Everyone joins
 ## Features
 
 - Real-time rooms over WebSockets
-- Join any room with a custom room ID, or generate one
+- Join a room with a 4 to 6 character code (or paste the invite link), or generate one
+- Exit a room to go back to the start; your seat and vote leave with you
 - Seats appear as people enter their name, so you can see who hasn't voted
 - Story points (Fibonacci) or T-shirt sizes, plus a coffee-break card
 - Votes stay hidden until someone reveals them, then the average (or most common size) shows in the middle

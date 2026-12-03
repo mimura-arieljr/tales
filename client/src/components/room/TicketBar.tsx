@@ -53,7 +53,7 @@ export function TicketBar({ ticket, onSet }: Props) {
           type="button"
           aria-label="Change ticket link"
           onClick={startEdit}
-          className="grid h-11 w-11 place-items-center rounded-full text-muted hover:text-foreground"
+          className="grid h-11 w-11 place-items-center rounded-full text-muted transition-colors hover:bg-panel hover:text-foreground"
         >
           <Pencil className="h-4 w-4" strokeWidth={1.5} />
         </button>
@@ -88,7 +88,7 @@ export function TicketBar({ ticket, onSet }: Props) {
           onKeyDown={(e) => { if (e.key === 'Escape' && !empty) { e.preventDefault(); cancel(); } }}
           className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground placeholder:text-muted focus:outline-none"
         />
-        <button type="submit" className="h-10 shrink-0 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent">
+        <button type="submit" className="h-10 shrink-0 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent transition-colors hover:bg-[#f8cad7]">
           Set
         </button>
         {!empty && (
@@ -96,7 +96,7 @@ export function TicketBar({ ticket, onSet }: Props) {
             type="button"
             aria-label="Cancel editing the ticket link"
             onClick={cancel}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:text-foreground"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-panel hover:text-foreground"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
