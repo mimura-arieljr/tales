@@ -21,7 +21,7 @@ export function RoundActions({ revealed, onNewRound, onReveal }: Props) {
   }, [confirming]);
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-3 pb-6">
+    <div className="mt-6 flex flex-wrap items-center justify-center gap-3 pb-6">
       <button
         type="button"
         onClick={onReveal}
